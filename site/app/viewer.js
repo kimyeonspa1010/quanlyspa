@@ -1,7 +1,12 @@
-// Bản web xem từ xa: đăng nhập Google → tải bản dữ liệu mới nhất máy quầy đã đồng bộ lên Google Drive
-// → mở bằng SQLite ngay trong trình duyệt → dùng lại các màn hình báo cáo, sổ quỹ, khách hàng… ở chế độ chỉ xem.
+// Bản web dùng từ xa (điện thoại, máy ở nhà):
+// 1. Đăng nhập Google → tải bản dữ liệu mới nhất máy quầy đã đồng bộ lên Google Drive → mở bằng SQLite trong trình duyệt.
+// 2. Mỗi thao tác (lập hoá đơn, sửa khách, hoàn thẻ, lập phiếu…) chạy ngay trên dữ liệu trong trình duyệt để thấy kết quả,
+//    đồng thời được gửi thành một "phiếu chờ" (file nhỏ) lên Google Drive.
+// 3. Máy quầy kiểm tra Drive mỗi phút, chạy phiếu bằng chính chức năng ở quầy (mã hoá đơn chính thức do máy quầy cấp),
+//    rồi đồng bộ lại. Nhờ vậy hai bên không bao giờ ghi đè dữ liệu của nhau.
 // Dữ liệu chỉ đi giữa Google Drive và trình duyệt này, không qua máy chủ nào khác.
-import { state, esc, icon, toast, fmtDate } from './core.js';
+import { state, esc, icon, toast, money } from './core.js';
+import { renderPos } from './views/pos.js';
 import { renderCustomers, renderCustomer } from './views/customers.js';
 import { renderInvoices } from './views/invoices.js';
 import { renderItems } from './views/items.js';
@@ -11,13 +16,19 @@ import { renderStaff } from './views/staff.js';
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const DRIVE = 'https://www.googleapis.com/drive/v3';
+const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
 const FILE_NAME = 'spa-moi-nhat.db';
+const FOLDER_NAME = 'Quan ly Spa';
+const OP_PREFIX = 'cho-xu-ly-';
 const app = document.getElementById('app');
-const web = { token: '', exp: 0, email: '', file: null, db: null, Q: null };
+let uploadOpImpl = null;
+const web = {
+  token: '', exp: 0, email: '', file: null, folderId: '', SQL: null, db: null, Q: null, A: null,
+  maxIds: {}, l2t: {}, t2l: {}, pending: [], failed: [],
+};
 
-state.readOnly = true;
+state.readOnly = false;
 state.token = 'web';
-document.body.classList.add('readonly');
 
 const clientId = () => (window.SPA_WEB_CLIENT_ID || localStorage.getItem('spa_web_client_id') || '').trim();
 
@@ -25,7 +36,7 @@ const clientId = () => (window.SPA_WEB_CLIENT_ID || localStorage.getItem('spa_we
 function screen(html) { app.innerHTML = `<div class="center"><div class="card">${html}</div></div>`; }
 
 function renderSetup() {
-  screen(`<div class="brand-logo" style="margin-bottom:12px">S</div><h1>Xem dữ liệu spa từ xa</h1>
+  screen(`<div class="brand-logo" style="margin-bottom:12px">S</div><h1>Quản lý Spa từ xa</h1>
     <p class="muted" style="margin-top:0">Lần đầu dùng trên máy này: dán <b>Client ID loại Web application</b> trong Google Cloud.</p>
     <label class="field">Web Client ID<input id="cid" placeholder="…apps.googleusercontent.com"></label>
     <button class="btn-primary" id="save" style="width:100%;margin-top:12px">Lưu</button>`);
@@ -38,8 +49,8 @@ function renderSetup() {
 }
 
 function renderLogin(msg = '') {
-  screen(`<div class="brand-logo" style="margin-bottom:12px">S</div><h1>Xem dữ liệu spa từ xa</h1>
-    <p class="muted" style="margin-top:0">Đăng nhập Gmail của spa để xem báo cáo, sổ quỹ, khách hàng. Dữ liệu là bản máy quầy đồng bộ lên Google Drive gần nhất. Chỉ xem, không sửa được.</p>
+  screen(`<div class="brand-logo" style="margin-bottom:12px">S</div><h1>Quản lý Spa từ xa</h1>
+    <p class="muted" style="margin-top:0">Đăng nhập Gmail của spa để bán hàng, xem và sửa dữ liệu khi không ở quầy. Thao tác của bạn được gửi về máy quầy qua Google Drive (khoảng 1 phút).</p>
     ${msg ? `<p class="danger strong">${esc(msg)}</p>` : ''}
     <button class="btn-primary btn-lg" id="go" style="width:100%">Đăng nhập Google</button>
     <p class="small muted" style="margin-bottom:0">Ở màn hình Google hỏi quyền, nhớ tích ô Google Drive.</p>`);
@@ -67,9 +78,10 @@ function signIn() {
   });
 }
 
-async function gfetch(url) {
-  const r = await fetch(url, { headers: { Authorization: 'Bearer ' + web.token } });
-  if (r.status === 401) { sessionStorage.removeItem('spa_web_token'); throw new Error('Phiên đăng nhập Google đã hết, vui lòng đăng nhập lại'); }
+async function gfetch(url, opts = {}) {
+  if (!web.token || Date.now() > web.exp) throw new Error('Phiên đăng nhập Google đã hết (sau 1 giờ). Bấm "Đăng xuất" rồi đăng nhập lại; thao tác vừa rồi chưa được lưu.');
+  const r = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: 'Bearer ' + web.token } });
+  if (r.status === 401) { sessionStorage.removeItem('spa_web_token'); web.exp = 0; throw new Error('Phiên đăng nhập Google đã hết. Bấm "Đăng xuất" rồi đăng nhập lại; thao tác vừa rồi chưa được lưu.'); }
   if (!r.ok) {
     let m = ''; try { m = (await r.json()).error.message; } catch {}
     throw new Error(`Google Drive báo lỗi (${r.status}): ${m}`);
@@ -84,28 +96,30 @@ async function load() {
   try {
     const about = await (await gfetch(`${DRIVE}/about?fields=user(emailAddress)`)).json();
     web.email = about.user ? about.user.emailAddress : '';
+    const fsearch = encodeURIComponent(`name='${FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+    const folders = await (await gfetch(`${DRIVE}/files?q=${fsearch}&fields=files(id)`)).json();
+    web.folderId = folders.files && folders.files[0] ? folders.files[0].id : '';
+    // Lấy danh sách phiếu chờ TRƯỚC khi tải dữ liệu: phiếu nào máy quầy đã xử lý sẽ có trong dữ liệu tải về và được bỏ qua
+    const ops = await listPendingOps();
     const search = encodeURIComponent(`name='${FILE_NAME}' and trashed=false`);
     const list = await (await gfetch(`${DRIVE}/files?q=${search}&orderBy=modifiedTime desc&pageSize=5&fields=files(id,name,modifiedTime,size)`)).json();
     web.file = (list.files || [])[0];
-    if (!web.file) throw new Error('Chưa thấy dữ liệu của app trên Google Drive của tài khoản này. Trên máy quầy, vào Thiết lập → Đồng bộ Google Drive → Đồng bộ ngay, rồi tải lại trang này.');
+    if (!web.file || !web.folderId) throw new Error('Chưa thấy dữ liệu của app trên Google Drive của tài khoản này. Trên máy quầy, vào Thiết lập → Đồng bộ Google Drive → Đồng bộ ngay, rồi tải lại trang này.');
     st(`Đang tải ${(Number(web.file.size || 0) / 1048576).toFixed(1)} MB…`);
     const buf = new Uint8Array(await (await gfetch(`${DRIVE}/files/${web.file.id}?alt=media`)).arrayBuffer());
     st('Đang mở dữ liệu…');
-    await openBuffer(buf);
+    await openBuffer(buf, ops);
   } catch (e) { renderLogin(e.message); }
 }
 
-async function openBuffer(buf) {
-  if (buf[18] === 2) { buf[18] = 1; buf[19] = 1; } // file ở chế độ WAL: chuyển sang chế độ thường để mở trong trình duyệt
-  const SQL = await initSqlJs({ locateFile: (f) => 'vendor/' + f });
-  if (web.db) web.db.close();
-  web.db = new SQL.Database(buf);
-  web.Q = makeSpaQueries({ q, one, notFound: (m) => new Error(m) });
-  state.transport = router;
-  state.user = { ten: web.email || 'Chủ spa', vai_tro: 'chu' };
-  state.data = await router('/api/bootstrap');
-  shell();
-  route();
+async function listPendingOps() {
+  if (!web.folderId) return [];
+  const search = encodeURIComponent(`'${web.folderId}' in parents and name contains '${OP_PREFIX}' and trashed=false`);
+  const r = await (await gfetch(`${DRIVE}/files?q=${search}&pageSize=200&fields=files(id,name)`)).json();
+  const files = (r.files || []).filter((f) => f.name.startsWith(OP_PREFIX)).sort((a, b) => a.name.localeCompare(b.name));
+  const ops = [];
+  for (const f of files) { try { ops.push(await (await gfetch(`${DRIVE}/files/${f.id}?alt=media`)).json()); } catch {} }
+  return ops;
 }
 
 function q(sql, ...args) {
@@ -118,10 +132,59 @@ function q(sql, ...args) {
   } finally { stmt.free(); }
 }
 const one = (sql, ...args) => q(sql, ...args)[0];
+function run(sql, ...args) {
+  web.db.run(sql, args.map((a) => (a === undefined ? null : a)));
+  return { changes: web.db.getRowsModified(), lastInsertRowid: one('SELECT last_insert_rowid() AS id').id };
+}
+function tx(fn) {
+  web.db.exec('BEGIN');
+  try { const r = fn(); web.db.exec('COMMIT'); return r; } catch (e) { web.db.exec('ROLLBACK'); throw e; }
+}
+function now() {
+  const d = new Date(), p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+function nextCode(table, prefix) {
+  let max = 0;
+  for (const r of q(`SELECT ma FROM ${table} WHERE ma LIKE ?`, prefix + '%')) { const n = Number(r.ma.slice(prefix.length)); if (Number.isFinite(n) && n > max) max = n; }
+  return prefix + String(max + 1).padStart(6, '0');
+}
+const TABLES = ['khach_hang', 'hang_hoa', 'nhan_vien', 'the_lieu_trinh', 'hoa_don'];
 
-// Thay cho máy chủ: trả lời các yêu cầu của màn hình bằng dữ liệu trong trình duyệt
+async function openBuffer(buf, ops = []) {
+  if (buf[18] === 2) { buf[18] = 1; buf[19] = 1; } // file ở chế độ WAL: chuyển sang chế độ thường để mở trong trình duyệt
+  web.SQL = web.SQL || await initSqlJs({ locateFile: (f) => 'vendor/' + f });
+  if (web.db) web.db.close();
+  web.db = new web.SQL.Database(buf);
+  web.Q = makeSpaQueries({ q, one, notFound: (m) => new Error(m) });
+  web.A = makeSpaActions({ q, one, run, tx, now, nextCode, Q: web.Q, fail: (_s, m) => new Error(m) });
+  // Máy quầy chạy bản cũ (chưa có hàng chờ) thì chưa nhận được thao tác từ xa
+  web.queueSupported = !!one("SELECT 1 AS x FROM sqlite_master WHERE type='table' AND name='hang_cho_da_xu_ly'");
+  web.maxIds = Object.fromEntries(TABLES.map((t) => [t, one(`SELECT COALESCE(MAX(id),0) AS m FROM ${t}`).m]));
+  web.l2t = Object.fromEntries(TABLES.map((t) => [t, {}]));
+  web.t2l = {};
+  web.pending = [];
+  // Áp lại các phiếu máy quầy chưa nhận, để màn hình hiện đúng những gì đã làm trên điện thoại
+  const doneIds = new Set(web.queueSupported ? q('SELECT op_id FROM hang_cho_da_xu_ly').map((r) => r.op_id) : []);
+  for (const op of ops) {
+    if (doneIds.has(op.id)) continue;
+    web.pending.push(op);
+    try { applyLocal(op.path, fromTmp(op.body || {}), op, true); } catch (e) { console.warn('Không áp lại được phiếu', op.desc, e.message); }
+  }
+  const since = new Date(Date.now() - 7 * 864e5);
+  web.failed = (web.queueSupported ? q('SELECT * FROM hang_cho_da_xu_ly WHERE loi IS NOT NULL ORDER BY thoi_gian DESC LIMIT 50') : [])
+    .filter((r) => new Date(r.thoi_gian.replace(' ', 'T')) > since);
+  state.transport = router;
+  const owner = one("SELECT id FROM nhan_vien WHERE vai_tro='chu' ORDER BY dang_lam DESC, id LIMIT 1");
+  state.user = { id: owner ? owner.id : null, ten: web.email || 'Chủ spa', vai_tro: 'chu' };
+  state.data = await router('/api/bootstrap');
+  shell();
+  route();
+}
+
+// ---------- Đọc dữ liệu ----------
 async function router(path, body) {
-  if (body !== undefined) throw new Error('Bản xem từ xa chỉ để xem. Muốn sửa, dùng app ở máy quầy.');
+  if (body !== undefined) return write(path, body);
   const u = new URL(path, location.href), p = u.searchParams;
   const [, , res, id, sub] = u.pathname.split('/');
   const Q = web.Q;
@@ -136,51 +199,193 @@ async function router(path, body) {
     case 'staff': if (sub === 'detail') return Q.staffDetail(id, p); break;
     case 'commission-rules': return Q.getRules();
   }
-  throw new Error('Bản xem từ xa không có chức năng này');
+  throw new Error('Bản từ xa không có chức năng này');
+}
+
+// ---------- Ghi dữ liệu: chạy ngay trong trình duyệt + gửi phiếu chờ ----------
+const WRITES = [
+  [/^\/api\/customers$/, 'saveCustomer', 'khach_hang'],
+  [/^\/api\/customers\/([^/]+)\/pay-debt$/, 'payDebt'],
+  [/^\/api\/invoices$/, 'createInvoice'],
+  [/^\/api\/invoices\/([^/]+)\/cancel$/, 'cancelInvoice'],
+  [/^\/api\/cards\/([^/]+)\/refund$/, 'refundCard'],
+  [/^\/api\/items$/, 'saveItem', 'hang_hoa'],
+  [/^\/api\/cashbook$/, 'addVoucher'],
+  [/^\/api\/staff$/, 'saveStaff', 'nhan_vien'],
+  [/^\/api\/commission-rules$/, 'saveRules'],
+];
+const PATH_TABLE = { customers: 'khach_hang', invoices: 'hoa_don', cards: 'the_lieu_trinh' };
+const FIELD_TABLE = { khach_id: 'khach_hang', hang_hoa_id: 'hang_hoa', dich_vu_id: 'hang_hoa', tu_van_id: 'nhan_vien', ktv_ids: 'nhan_vien', the_id: 'the_lieu_trinh' };
+const WAIT = 'vừa tạo trên điện thoại, máy quầy chưa nhận. Chờ khoảng 1 phút, bấm "Tải bản mới nhất" rồi làm tiếp.';
+const WAIT_MSG = { the_lieu_trinh: 'Thẻ liệu trình này ' + WAIT, hoa_don: 'Hoá đơn này ' + WAIT, khach_hang: 'Khách này ' + WAIT, hang_hoa: 'Mục này ' + WAIT, nhan_vien: 'Nhân viên này ' + WAIT };
+
+// Mã trong trình duyệt → mã gửi cho máy quầy (dữ liệu mới tạo trên điện thoại dùng mã tạm "tmp:…")
+function toTmp(table, v) {
+  if (v === null || v === undefined || v === '') return v;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= (web.maxIds[table] || 0)) return v;
+  const t = web.l2t[table] && web.l2t[table][n];
+  if (t) return t;
+  throw new Error(WAIT_MSG[table] || WAIT);
+}
+function walkToTmp(obj, tableOfId) {
+  if (Array.isArray(obj)) return obj.map((x) => walkToTmp(x));
+  if (!obj || typeof obj !== 'object') return obj;
+  const out = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (k === 'id' && tableOfId) out[k] = toTmp(tableOfId, v);
+    else if (FIELD_TABLE[k]) out[k] = Array.isArray(v) ? v.map((x) => toTmp(FIELD_TABLE[k], x)) : toTmp(FIELD_TABLE[k], v);
+    else out[k] = typeof v === 'object' ? walkToTmp(v) : v;
+  }
+  return out;
+}
+// Mã tạm trong phiếu chờ → mã trong trình duyệt (khi áp lại phiếu sau khi tải trang)
+function fromTmp(v) {
+  if (typeof v === 'string' && v.startsWith('tmp:')) {
+    if (!(v in web.t2l)) throw new Error('Phiếu phụ thuộc phiếu khác chưa áp được');
+    return web.t2l[v];
+  }
+  if (Array.isArray(v)) return v.map(fromTmp);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fromTmp(x)]));
+  return v;
+}
+
+function findWrite(path) {
+  for (const [re, fn, creates] of WRITES) { const m = path.match(re); if (m) return { fn, creates, param: m[1] }; }
+  return null;
+}
+
+// Chạy thao tác trên dữ liệu trong trình duyệt bằng đúng hàm của máy quầy
+function applyLocal(path, body, op, replay = false) {
+  const w = findWrite(path);
+  if (!w) throw new Error('Chức năng này chỉ làm được trên máy quầy');
+  const param = w.param !== undefined ? fromTmp(decodeURIComponent(w.param)) : undefined;
+  const user = { ...state.user, ten: `${web.email || 'Điện thoại'} (từ xa)` };
+  const result = web.A[w.fn]({ query: new URLSearchParams() }, user, { id: param }, JSON.parse(JSON.stringify(body)));
+  if (op && op.creates && result && result.id) {
+    web.t2l[op.creates] = result.id;
+    web.l2t[w.creates][result.id] = op.creates;
+  }
+  if (!replay && result && typeof result === 'object' && result.ma) result.ma_tam = true;
+  return result;
+}
+
+function describe(path, body, result) {
+  const kh = body.khach_id ? one('SELECT ten FROM khach_hang WHERE id=?', body.khach_id) : null;
+  if (path === '/api/invoices') return `Hoá đơn ${money(result && result.khach_can_tra)}đ – ${kh ? kh.ten : 'Khách lẻ'}`;
+  if (path === '/api/customers') return (body.id ? 'Sửa khách ' : 'Thêm khách ') + (body.ten || '');
+  if (path.endsWith('/pay-debt')) return `Thu nợ ${money(body.so_tien)}đ`;
+  if (path.endsWith('/cancel')) return 'Huỷ hoá đơn: ' + (body.ly_do || '');
+  if (path.endsWith('/refund')) return (body.kieu === 'huy' ? 'Huỷ thẻ: ' : 'Hoàn thẻ: ') + (body.ly_do || '');
+  if (path === '/api/items') return (body.id ? 'Sửa ' : 'Thêm ') + (body.ten || 'hàng hoá');
+  if (path === '/api/cashbook') return `Phiếu ${body.loai === 'chi' ? 'chi' : 'thu'} ${money(body.so_tien)}đ – ${body.danh_muc || ''}`;
+  if (path === '/api/staff') return 'Nhân viên ' + (body.ten || '');
+  if (path === '/api/commission-rules') return 'Sửa mức hoa hồng';
+  return path;
+}
+
+async function uploadOp(op) {
+  if (uploadOpImpl) return uploadOpImpl(op); // chỉ dùng khi kiểm thử
+  if (!web.folderId) throw new Error('Không tìm thấy thư mục "Quan ly Spa" trên Google Drive');
+  const boundary = 'spa' + Math.random().toString(36).slice(2);
+  const meta = { name: `${OP_PREFIX}${String(Date.now()).padStart(13, '0')}-${op.id.slice(0, 8)}.json`, parents: [web.folderId], mimeType: 'application/json' };
+  const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n`
+    + `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(op)}\r\n--${boundary}--`;
+  await gfetch(`${UPLOAD}/files?uploadType=multipart&fields=id`, { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + boundary }, body });
+}
+
+async function write(path, body) {
+  if (!web.queueSupported) throw new Error('App ở máy quầy đang là bản cũ, chưa nhận được thao tác từ xa. Hãy cài bản mới (0.3.0 trở lên) trên máy quầy, bấm Đồng bộ ngay, rồi tải lại trang này.');
+  const w = findWrite(path);
+  if (!w) throw new Error('Chức năng này chỉ làm được trên máy quầy');
+  if (path === '/api/staff' && body.ma_pin) throw new Error('Đổi mã PIN chỉ làm được trên máy quầy');
+  // Chuẩn bị phiếu gửi máy quầy (đổi mã dữ liệu mới tạo trên điện thoại thành mã tạm)
+  const sendPath = path.replace(/\/api\/(customers|invoices|cards)\/([^/]+)/, (all, res, id) => `/api/${res}/${encodeURIComponent(toTmp(PATH_TABLE[res], id))}`);
+  const tableOfId = w.creates && body.id ? w.creates : null;
+  const sendBody = walkToTmp(body, tableOfId);
+  const op = { id: crypto.randomUUID(), ts: new Date().toISOString(), method: 'POST', path: sendPath, body: sendBody, by: web.email };
+  if (w.creates && !body.id) op.creates = 'tmp:' + op.id;
+  // Chạy thử trên trình duyệt; nếu gửi Drive lỗi thì trả dữ liệu về như cũ
+  const backup = web.db.export();
+  let result;
+  try {
+    result = applyLocal(path, body, op);
+    op.desc = describe(path, body, result);
+    await uploadOp(op);
+  } catch (e) {
+    if (result !== undefined) {
+      web.db.close(); web.db = new web.SQL.Database(backup);
+      if (op.creates) { delete web.t2l[op.creates]; if (result && result.id) delete web.l2t[w.creates][result.id]; }
+    }
+    throw e;
+  }
+  web.pending.push(op);
+  updateBar();
+  toast('Đã lưu. Máy quầy sẽ nhận trong khoảng 1 phút.');
+  return result;
 }
 
 // ---------- Menu và điều hướng ----------
 const MENU = [
-  ['bao-cao', 'Tổng quan & báo cáo', 'chart', renderReports],
-  ['so-quy', 'Sổ quỹ thu – chi', 'wallet', renderCashbook],
+  ['ban-hang', 'Bán hàng', 'cart', renderPos],
   ['hoa-don', 'Hoá đơn', 'receipt', renderInvoices],
   ['khach-hang', 'Khách hàng', 'users', renderCustomers],
   ['hang-hoa', 'Dịch vụ & hàng hoá', 'box', renderItems],
+  ['so-quy', 'Sổ quỹ thu – chi', 'wallet', renderCashbook],
+  ['bao-cao', 'Tổng quan & báo cáo', 'chart', renderReports],
   ['nhan-vien', 'Nhân viên & hoa hồng', 'staff', renderStaff],
 ];
 
 function shell() {
   const s = state.data.settings;
-  const when = web.file ? new Date(web.file.modifiedTime) : null;
   app.innerHTML = `<div class="layout">
     <aside class="sidebar">
       <div class="brand"><div class="brand-logo">${esc((s.ten_spa || 'S').trim()[0].toUpperCase())}</div>
-        <div><div class="brand-name">${esc(s.ten_spa || 'Spa của bạn')}</div><div class="small muted">Xem từ xa</div></div></div>
+        <div><div class="brand-name">${esc(s.ten_spa || 'Spa của bạn')}</div><div class="small muted">Dùng từ xa</div></div></div>
       <nav class="nav" aria-label="Menu chính">${MENU.map(([k, l, i]) => `<a href="#/${k}" data-k="${k}">${icon(i)}${l}</a>`).join('')}</nav>
       <div class="sidebar-foot"><button class="btn-sm" id="out" style="width:100%">${icon('logout', 16)}Đăng xuất</button></div>
     </aside>
-    <main class="content">
-      <div class="web-bar"><span>Dữ liệu máy quầy đồng bộ lúc <b>${when ? when.toLocaleString('vi-VN') : '?'}</b> · chỉ xem</span>
-        <button class="btn-sm" id="reload">Tải bản mới nhất</button></div>
-      <div id="view"></div></main></div>`;
-  app.querySelector('#reload').onclick = () => load();
+    <main class="content"><div class="web-bar" id="bar"></div><div id="view"></div></main></div>`;
   app.querySelector('#out').onclick = () => {
     if (web.token && window.google) google.accounts.oauth2.revoke(web.token, () => {});
-    web.token = ''; sessionStorage.removeItem('spa_web_token'); state.transport = null;
+    web.token = ''; web.exp = 0; sessionStorage.removeItem('spa_web_token'); state.transport = null;
     renderLogin();
+  };
+  updateBar();
+}
+
+function updateBar() {
+  const bar = document.getElementById('bar');
+  if (!bar) return;
+  const when = web.file ? new Date(web.file.modifiedTime) : null;
+  bar.innerHTML = `<span>Dữ liệu máy quầy lúc <b>${when ? when.toLocaleString('vi-VN') : '?'}</b>
+      ${web.queueSupported ? '' : ' · <b class="danger">Máy quầy đang chạy bản cũ: chỉ xem được, chưa sửa được từ xa</b>'}
+      ${web.pending.length ? ` · <b>${web.pending.length}</b> thao tác chờ máy quầy nhận` : ''}
+      ${web.failed.length ? ` · <a href="#" id="fails" class="danger strong">${web.failed.length} thao tác bị máy quầy từ chối</a>` : ''}</span>
+    <button class="btn-sm" id="reload">Tải bản mới nhất</button>`;
+  bar.querySelector('#reload').onclick = () => load();
+  const f = bar.querySelector('#fails');
+  if (f) f.onclick = async (e) => {
+    e.preventDefault();
+    const { openModal } = await import('./core.js');
+    openModal({ title: 'Thao tác bị máy quầy từ chối (7 ngày gần nhất)', wide: true,
+      body: `<p class="small" style="margin:0">Các thao tác này không được ghi vào dữ liệu. Hãy kiểm tra và làm lại nếu cần.</p>
+        <div class="table-wrap"><table><thead><tr><th>Lúc</th><th>Thao tác</th><th>Lý do</th></tr></thead><tbody>
+        ${web.failed.map((r) => `<tr><td>${esc(r.thoi_gian)}</td><td>${esc(r.mo_ta || '')}</td><td class="danger">${esc(r.loi)}</td></tr>`).join('')}</tbody></table></div>` });
   };
 }
 
 async function route() {
   if (!web.db) return;
-  const [, key = 'bao-cao', id] = location.hash.replace(/^#/, '').split('/');
+  const [, key = 'ban-hang', id] = location.hash.replace(/^#/, '').split('/');
   const m = MENU.find((x) => x[0] === key);
-  if (!m) { location.hash = '#/bao-cao'; return; }
+  if (!m) { location.hash = '#/ban-hang'; return; }
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('active', a.dataset.k === key));
   const view = document.getElementById('view');
   view.innerHTML = '<div class="empty">Đang tải…</div>';
   try {
     if (key === 'khach-hang' && id) await renderCustomer(view, Number(id));
+    else if (key === 'ban-hang' && id) await renderPos(view, Number(id));
     else await m[3](view);
   } catch (e) { view.innerHTML = `<div class="card empty">${esc(e.message)}</div>`; }
 }
@@ -196,5 +401,6 @@ window.addEventListener('hashchange', route);
   renderLogin();
 })();
 
-// Dùng khi kiểm thử: mở thẳng một file dữ liệu không qua Google (đi qua cùng hàm openBuffer)
-window.__spaOpenBuffer = (buf, when) => { web.file = { modifiedTime: when || new Date().toISOString() }; return openBuffer(buf); };
+// Dùng khi kiểm thử: mở thẳng một file dữ liệu và danh sách phiếu chờ, không qua Google
+window.__spaOpenBuffer = (buf, when, ops = []) => { web.file = { modifiedTime: when || new Date().toISOString() }; return openBuffer(buf, ops); };
+window.__spaTest = { web, setUpload: (fn) => { uploadOpImpl = fn; } };

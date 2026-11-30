@@ -105,4 +105,5 @@ server.listen(PORT, '0.0.0.0', () => {
   autoBackup();
   setInterval(autoBackup, 60 * 60 * 1000);
   google.startAutoSync();
+  require('./queue').start(compiled);
 });

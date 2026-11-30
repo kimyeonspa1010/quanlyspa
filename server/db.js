@@ -114,6 +114,12 @@ CREATE TABLE IF NOT EXISTS phieu_thu_chi (
 );
 CREATE INDEX IF NOT EXISTS idx_ptc_tg ON phieu_thu_chi(thoi_gian);
 
+-- Phiếu chờ gửi từ bản web (điện thoại) qua Google Drive
+CREATE TABLE IF NOT EXISTS hang_cho_da_xu_ly (
+  op_id TEXT PRIMARY KEY, thoi_gian TEXT NOT NULL, nguoi_gui TEXT, mo_ta TEXT, ket_qua TEXT, loi TEXT
+);
+CREATE TABLE IF NOT EXISTS hang_cho_ma_tam (tam TEXT PRIMARY KEY, that INTEGER NOT NULL);
+
 CREATE TABLE IF NOT EXISTS hoan_huy_the (
   id INTEGER PRIMARY KEY, the_id INTEGER NOT NULL REFERENCES the_lieu_trinh(id),
   kieu TEXT NOT NULL, so_buoi INTEGER NOT NULL, so_tien INTEGER NOT NULL DEFAULT 0,

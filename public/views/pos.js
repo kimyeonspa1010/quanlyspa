@@ -183,7 +183,7 @@ export async function renderPos(view, preselectId) {
       draw();
       const m = openModal({
         title: 'Thanh toán thành công',
-        body: `<div class="spread"><span>Hoá đơn <b>${esc(inv.ma)}</b></span><span class="grand num strong" style="font-size:22px">${vnd(inv.khach_can_tra)}</span></div>
+        body: `<div class="spread"><span>Hoá đơn <b>${esc(inv.ma)}</b>${inv.ma_tam ? ' <span class="small muted">(mã tạm, máy quầy sẽ cấp mã chính thức)</span>' : ''}</span><span class="grand num strong" style="font-size:22px">${vnd(inv.khach_can_tra)}</span></div>
           ${t.thua ? `<div class="badge ok" style="height:32px;font-size:15px">Trả lại khách ${vnd(t.thua)}</div>` : ''}
           ${inv.con_no ? `<div class="badge danger" style="height:32px;font-size:15px">Ghi nợ ${vnd(inv.con_no)}</div>` : ''}
           ${inv.the_moi.length ? `<div class="small">Đã tạo thẻ liệu trình: ${inv.the_moi.map((x) => esc(`${x.ten} (${x.tong_buoi} buổi)`)).join(', ')}</div>` : ''}`,
@@ -251,7 +251,7 @@ export async function renderPos(view, preselectId) {
   }
 
   document.onkeydown = (e) => {
-    if (!location.hash.includes('ban-hang') || document.querySelector('.modal-back')) return;
+    if (!view.querySelector('#pay') || !document.body.contains(view) || document.querySelector('.modal-back')) return;
     if (e.key === 'F9') { e.preventDefault(); pay(); }
     if (e.key === 'F3') { e.preventDefault(); view.querySelector('#q').focus(); }
     if (e.key === 'F4') { e.preventDefault(); const k = view.querySelector('#kh'); if (k) k.focus(); }

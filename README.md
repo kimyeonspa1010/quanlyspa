@@ -60,7 +60,17 @@ Quyền: **Chủ spa** dùng được mọi thứ. **Thu ngân** chỉ bán hàn
   Việc tự khởi động lại chỉ hoạt động khi chạy bằng `KHOI-DONG.bat`; nếu chạy bằng VS Code thì tắt và chạy lại.
 - Khôi phục thủ công từ bản trên máy: tắt app, chép bản sao lưu đè lên `data/spa.db`, rồi mở lại app.
 
-## 6. Mở và sửa bằng Visual Studio Code
+## 6. Dùng từ xa trên điện thoại (bản web)
+
+Mở `https://kimyeonspa1010.github.io/quanlyspa/app/`, đăng nhập Gmail của spa (nhớ tích ô Google Drive).
+- Bản web tải dữ liệu máy quầy đã đồng bộ lên Google Drive, chạy ngay trong trình duyệt.
+- Bán hàng, nhập nhanh, thêm / sửa khách, thu nợ, hoàn / huỷ thẻ, huỷ hoá đơn, phiếu thu chi, sửa hàng hoá, nhân viên, mức hoa hồng: làm được như ở quầy.
+- Mỗi thao tác được gửi thành "phiếu chờ" lên Google Drive. Máy quầy kiểm tra mỗi phút, chạy phiếu bằng chính chức năng ở quầy và cấp mã hoá đơn chính thức, rồi đồng bộ lại. Hai bên không ghi đè nhau.
+- Thao tác bị máy quầy từ chối (ví dụ thẻ đã hết buổi) hiện ở thanh trên cùng của bản web, kèm lý do.
+- Máy quầy phải bật app (bản 0.3.0 trở lên) và kết nối Google Drive thì phiếu mới được nhận.
+- Không làm được từ xa: nhập dữ liệu KiotViet, thiết lập, sao lưu, đổi mã PIN.
+
+## 7. Mở và sửa bằng Visual Studio Code
 
 Mở VS Code → **File → Open Folder** → chọn thư mục `spa-app`. Bấm **F5** để chạy app ngay trong VS Code (cấu hình có sẵn trong `.vscode/launch.json`).
 
@@ -75,7 +85,10 @@ spa-app/
 │  ├─ index.js              Máy chủ web (cổng 3000)
 │  ├─ db.js                 Cơ sở dữ liệu SQLite: các bảng
 │  ├─ api.js                Các chức năng: bán hàng, thẻ, hoa hồng, báo cáo…
-│  ├─ google.js             Đăng nhập Gmail, đồng bộ / khôi phục Google Drive
+│  ├─ google.js             Đăng nhập Gmail, đồng bộ / khôi phục Google Drive, đọc phiếu chờ
+│  ├─ queue.js              Chạy phiếu chờ gửi từ bản web
+│  ├─ queries.js            Truy vấn đọc (dùng chung với bản web)
+│  ├─ actions.js            Thao tác ghi: bán hàng, thẻ, sổ quỹ… (dùng chung với bản web)
 │  ├─ import-kiotviet.js    Nhập file Excel từ KiotViet
 │  └─ xlsx.js               Bộ đọc file Excel
 ├─ public/                  Giao diện (HTML, CSS, JavaScript)
@@ -87,6 +100,6 @@ spa-app/
 
 Đổi màu chính: sửa `--primary` ở đầu file `public/app.css`.
 
-## 7. Chưa làm trong bản này
+## 8. Chưa làm trong bản này
 
 Hoá đơn điện tử, lịch hẹn, khuyến mãi tặng buổi, nhắc khách quay lại, điểm tích luỹ, voucher, xem báo cáo trực tiếp trên điện thoại khi ở ngoài spa (Google Drive hiện dùng để sao lưu và chuyển dữ liệu, chưa phải bản chạy trên mạng).

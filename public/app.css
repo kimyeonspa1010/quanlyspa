@@ -217,6 +217,9 @@ tr.click:hover td { background: #F7FAF9; }
   .nav { display: flex; flex-wrap: wrap; gap: 2px; }
   .sidebar-foot { display: none; }
   .content { padding: 16px; }
-  .pos-right { position: static; }
-  .item-grid { max-height: none; }
+  .pos-right { position: static; order: -1; padding: 14px; }
+  .item-grid { max-height: 52vh; }
+  .cart-line .top { flex-wrap: wrap; }
+  .cart-line .name { flex: 1 1 100%; }
+  .pos-right .cart-line select { min-width: 0; flex: 1; }
 }

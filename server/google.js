@@ -212,4 +212,30 @@ function startAutoSync() {
   }, 15 * 60 * 1000);
 }
 
-module.exports = { status, saveConfig, authUrl, callback, syncNow, listBackups, restore, disconnect, startAutoSync, GoogleError };
+// ---------- Phiếu chờ từ bản web ----------
+// Bản web lưu mỗi thao tác thành file "cho-xu-ly-….json" trong thư mục "Quan ly Spa".
+// Máy quầy đọc theo thứ tự, chạy từng phiếu, đồng bộ lại dữ liệu (kèm danh sách phiếu đã xử lý), rồi xoá file phiếu.
+const OP_PREFIX = 'cho-xu-ly-';
+let polling = false;
+async function pollQueue(apply) {
+  if (polling || !getSetting('gd_refresh_token')) return 0;
+  polling = true;
+  try {
+    const folder = await ensureFolder();
+    const search = encodeURIComponent(`'${folder}' in parents and name contains '${OP_PREFIX}' and trashed=false`);
+    const r = await (await gfetch(`${DRIVE}/files?q=${search}&pageSize=200&fields=files(id,name)`)).json();
+    const files = (r.files || []).filter((f) => f.name.startsWith(OP_PREFIX)).sort((a, b) => a.name.localeCompare(b.name));
+    if (!files.length) return 0;
+    for (const f of files) {
+      let op;
+      try { op = await (await gfetch(`${DRIVE}/files/${f.id}?alt=media`)).json(); }
+      catch (e) { op = { id: f.name, bad: 'Không đọc được phiếu: ' + e.message }; }
+      apply(op);
+    }
+    await syncNow();
+    for (const f of files) await gfetch(`${DRIVE}/files/${f.id}`, { method: 'DELETE', allowFail: true });
+    return files.length;
+  } finally { polling = false; }
+}
+
+module.exports = { pollQueue, status, saveConfig, authUrl, callback, syncNow, listBackups, restore, disconnect, startAutoSync, GoogleError };
