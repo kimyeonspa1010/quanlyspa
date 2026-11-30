@@ -1,5 +1,5 @@
 // Danh sách hoá đơn, xem chi tiết, in bill, huỷ hoá đơn
-import { api, state, esc, money, vnd, fmtDate, today, icon, toast, openModal, isOwner } from '../app.js';
+import { api, state, esc, money, vnd, fmtDate, today, icon, toast, openModal, isOwner } from '../core.js';
 
 const st = { from: '', to: '', q: '' };
 
@@ -48,7 +48,7 @@ export async function showInvoice(id, onChange) {
         <div class="spread"><span class="muted">Tiền mặt · CK · Thẻ</span><span class="num">${money(h.tien_mat)} · ${money(h.chuyen_khoan)} · ${money(h.the)}</span></div>
         ${h.con_no ? `<div class="spread danger"><span>Còn nợ</span><span class="num">${money(h.con_no)}</span></div>` : ''}</div>
       ${h.ghi_chu ? `<div class="small muted">Ghi chú: ${esc(h.ghi_chu)}</div>` : ''}`,
-    foot: `${isOwner() && h.trang_thai !== 'da_huy' ? '<button class="btn-danger" data-cancel>Huỷ hoá đơn</button>' : ''}<button class="btn-primary" data-print>${icon('print')}In lại bill</button>`,
+    foot: `${isOwner() && !state.readOnly && h.trang_thai !== 'da_huy' ? '<button class="btn-danger" data-cancel>Huỷ hoá đơn</button>' : ''}<button class="btn-primary" data-print>${icon('print')}In lại bill</button>`,
     onOpen: (el, close) => {
       el.querySelector('[data-print]').onclick = () => printInvoice(h);
       const c = el.querySelector('[data-cancel]');

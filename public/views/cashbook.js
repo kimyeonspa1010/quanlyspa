@@ -1,5 +1,5 @@
 // Sổ quỹ thu – chi
-import { api, esc, money, fmtDate, icon, toast, openModal, bindMoneyInputs, parseMoney, periodRange, periodPicker, bindPeriod, rangeLabel } from '../app.js';
+import { api, esc, money, fmtDate, icon, toast, openModal, bindMoneyInputs, parseMoney, periodRange, periodPicker, bindPeriod, rangeLabel } from '../core.js';
 
 const st = { period: 'month', custom: {}, loai: '', dm: '' };
 
@@ -11,7 +11,7 @@ export async function renderCashbook(view) {
     const sum = (loai, pt) => d.sum.filter((s) => s.loai === loai && (!pt || s.phuong_thuc === pt)).reduce((a, b) => a + b.s, 0);
     const thu = sum('thu'), chi = sum('chi');
     const rows = d.rows.filter((r) => (!st.loai || r.loai === st.loai) && (!st.dm || r.danh_muc === st.dm));
-    view.innerHTML = `<div class="page-head"><h1>Sổ quỹ thu – chi</h1><div class="row">
+    view.innerHTML = `<div class="page-head"><h1>Sổ quỹ thu – chi</h1><div class="row w-only">
         <button id="thu">${icon('plus')}Phiếu thu</button><button class="btn-primary" id="chi">${icon('plus')}Phiếu chi</button></div></div>
       <div style="margin-bottom:12px">${periodPicker(st.period, st.custom)}</div>
       <div class="kpis">

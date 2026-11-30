@@ -1,5 +1,5 @@
 // Nhân viên & hoa hồng
-import { api, state, esc, money, fmtDate, icon, toast, openModal, reloadData, periodRange, periodPicker, bindPeriod, rangeLabel, VAI_TRO, LOAI } from '../app.js';
+import { api, state, esc, money, fmtDate, icon, toast, openModal, reloadData, periodRange, periodPicker, bindPeriod, rangeLabel, VAI_TRO, LOAI } from '../core.js';
 
 const st = { period: 'month', custom: {}, tab: 'bao-cao' };
 
@@ -65,7 +65,7 @@ async function rulesTab(box) {
         <td><select data-f="kieu" data-i="${i}"><option value="phan_tram">% doanh số</option><option value="tien" ${r.kieu === 'tien' ? 'selected' : ''}>Số tiền / lượt</option></select></td>
         <td class="num"><input data-f="gia_tri" data-i="${i}" type="number" min="0" step="any" value="${r.gia_tri}" style="width:120px;text-align:right" aria-label="Mức hoa hồng"></td>
         <td><button class="btn-sm" data-del="${i}">Xoá</button></td></tr>`).join('') || '<tr><td colspan="5" class="empty">Chưa có mức hoa hồng nào. Bấm "Thêm mức" để bắt đầu.</td></tr>'}</tbody></table></div>
-      <div class="row" style="margin-top:12px"><button data-add>${icon('plus')}Thêm mức</button><button class="btn-primary" data-save style="margin-left:auto">Lưu mức hoa hồng</button></div></div>`;
+      <div class="row w-only" style="margin-top:12px"><button data-add>${icon('plus')}Thêm mức</button><button class="btn-primary" data-save style="margin-left:auto">Lưu mức hoa hồng</button></div></div>`;
     box.querySelectorAll('[data-f]').forEach((el) => el.onchange = () => { rules[el.dataset.i][el.dataset.f] = el.dataset.f === 'gia_tri' ? Number(el.value) : el.value; });
     box.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => { rules.splice(Number(b.dataset.del), 1); draw(); });
     box.querySelector('[data-add]').onclick = () => { rules.push({ pham_vi: 'loai:dich_vu', vai_tro: 'lam', kieu: 'phan_tram', gia_tri: 0 }); draw(); };
@@ -81,7 +81,7 @@ async function rulesTab(box) {
 function listTab(box, redraw) {
   const staff = state.data.staff;
   box.innerHTML = `<div class="card" style="padding:0"><div class="spread" style="padding:12px 16px"><span class="muted small">Chỉ chủ spa và thu ngân có mã PIN mới đăng nhập được. Kỹ thuật viên không cần PIN.</span>
-      <button class="btn-primary" data-add>${icon('plus')}Thêm nhân viên</button></div>
+      <button class="btn-primary w-only" data-add>${icon('plus')}Thêm nhân viên</button></div>
     <div class="table-wrap"><table><thead><tr><th>Tên</th><th>Vai trò</th><th>Đăng nhập</th><th>Trạng thái</th></tr></thead>
     <tbody>${staff.map((s) => `<tr class="click" data-id="${s.id}"><td class="strong">${esc(s.ten)}</td><td>${esc(VAI_TRO[s.vai_tro])}</td>
       <td>${s.vai_tro === 'ktv' ? '<span class="muted">Không</span>' : 'Bằng mã PIN'}</td><td>${s.dang_lam ? '<span class="badge ok">Đang làm</span>' : '<span class="badge">Đã nghỉ</span>'}</td></tr>`).join('')}</tbody></table></div></div>`;
@@ -103,5 +103,5 @@ function listTab(box, redraw) {
     },
   });
   box.querySelector('[data-add]').onclick = () => edit({ vai_tro: 'ktv' });
-  box.querySelectorAll('[data-id]').forEach((tr) => tr.onclick = () => edit(staff.find((x) => x.id === Number(tr.dataset.id))));
+  if (!state.readOnly) box.querySelectorAll('[data-id]').forEach((tr) => tr.onclick = () => edit(staff.find((x) => x.id === Number(tr.dataset.id))));
 }

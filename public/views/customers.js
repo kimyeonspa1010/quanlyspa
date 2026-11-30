@@ -1,5 +1,5 @@
 // Khách hàng: danh sách, hồ sơ, thẻ liệu trình, hoàn / huỷ thẻ, thu nợ
-import { api, esc, money, vnd, fmtDate, icon, toast, openModal, bindMoneyInputs, parseMoney, isOwner } from '../app.js';
+import { api, state, esc, money, vnd, fmtDate, icon, toast, openModal, bindMoneyInputs, parseMoney, isOwner } from '../core.js';
 import { showInvoice } from './invoices.js';
 
 const st = { q: '' };
@@ -9,7 +9,7 @@ export async function renderCustomers(view) {
     const rows = await api('/api/customers?limit=300&q=' + encodeURIComponent(st.q));
     view.innerHTML = `<div class="page-head"><h1>Khách hàng</h1><div class="row">
         <label class="search" style="flex:0 1 320px">${icon('search')}<input id="s" placeholder="Tên, SĐT hoặc mã khách" value="${esc(st.q)}"></label>
-        <button class="btn-primary" id="add">${icon('plus')}Thêm khách</button></div></div>
+        <button class="btn-primary w-only" id="add">${icon('plus')}Thêm khách</button></div></div>
       <div class="card" style="padding:0"><div class="table-wrap"><table>
         <thead><tr><th>Khách hàng</th><th>Số điện thoại</th><th class="num">Buổi liệu trình còn</th><th class="num">Công nợ</th><th>Lần đến gần nhất</th></tr></thead>
         <tbody>${rows.map((k) => `<tr class="click" data-id="${k.id}"><td><span class="strong">${esc(k.ten)}</span> <span class="muted small">${esc(k.ma)}</span></td>
@@ -31,11 +31,11 @@ export async function renderCustomer(view, id) {
   const active = k.the.filter((t) => t.trang_thai === 'dang_dung');
   view.innerHTML = `<div class="page-head"><div><a href="#/khach-hang">← Khách hàng</a><h1 style="margin-top:4px">${esc(k.ten)}</h1>
       <div class="muted">${esc(k.sdt || 'Chưa có SĐT')} · ${esc(k.ma)}${k.ngay_sinh ? ' · Sinh nhật ' + fmtDate(k.ngay_sinh) : ''}${k.ngay_tao ? ' · Khách từ ' + fmtDate(k.ngay_tao) : ''}</div></div>
-      <div class="row"><button id="edit">Sửa hồ sơ</button><a class="btn btn-primary" href="#/ban-hang/${k.id}">Lập hoá đơn</a></div></div>
+      <div class="row w-only"><button id="edit">Sửa hồ sơ</button><a class="btn btn-primary" href="#/ban-hang/${k.id}">Lập hoá đơn</a></div></div>
     <div class="kpis">
       <div class="card kpi"><div class="label">Tổng đã chi</div><div class="value">${money(k.tong_chi.s)}</div><div class="sub">${k.tong_chi.n} hoá đơn</div></div>
       <div class="card kpi"><div class="label">Thẻ liệu trình đang dùng</div><div class="value">${active.length}</div><div class="sub">còn ${active.reduce((s, t) => s + t.tong_buoi - t.da_dung - t.da_hoan, 0)} buổi</div></div>
-      <div class="card kpi"><div class="label">Công nợ</div><div class="value ${k.cong_no ? 'danger' : ''}">${money(k.cong_no)}</div>${k.cong_no ? '<div class="sub"><a href="#" id="paydebt">Thu nợ</a></div>' : ''}</div>
+      <div class="card kpi"><div class="label">Công nợ</div><div class="value ${k.cong_no ? 'danger' : ''}">${money(k.cong_no)}</div>${k.cong_no ? '<div class="sub w-only"><a href="#" id="paydebt">Thu nợ</a></div>' : ''}</div>
     </div>
     <div class="cols">
       <div class="main stack">
@@ -49,7 +49,7 @@ export async function renderCustomer(view, id) {
               <div class="small">Đã dùng <b>${t.da_dung}/${t.tong_buoi}</b> buổi${t.da_hoan ? ` · hoàn/huỷ ${t.da_hoan}` : ''} · còn <b>${con}</b></div>
               <div class="small muted">Mua ${fmtDate(t.ngay_ban)} · ${money(t.gia_ban)}đ · ${t.lan_dung_cuoi ? 'dùng gần nhất ' + fmtDate(t.lan_dung_cuoi) : 'chưa dùng buổi nào'}</div>
               ${t.trang_thai === 'dang_dung' ? `<div class="small">Giá trị còn lại: <b>${vnd(t.gia_tri_con_lai)}</b></div>
-                ${isOwner() ? `<div class="row" style="margin-top:10px;gap:6px"><button class="btn-sm" data-refund="${t.id}">Hoàn thẻ</button><button class="btn-sm btn-danger" data-void="${t.id}">Huỷ thẻ</button></div>` : ''}` : ''}
+                ${isOwner() && !state.readOnly ? `<div class="row" style="margin-top:10px;gap:6px"><button class="btn-sm" data-refund="${t.id}">Hoàn thẻ</button><button class="btn-sm btn-danger" data-void="${t.id}">Huỷ thẻ</button></div>` : ''}` : ''}
             </div>`; }).join('')}</div>` : '<div class="muted">Khách chưa mua gói liệu trình nào</div>'}
           ${k.lich_su_the.length ? `<h3 style="margin-top:14px">Lịch sử hoàn / huỷ thẻ</h3>${k.lich_su_the.map((x) => `<div class="small">${fmtDate(x.thoi_gian, true)} · ${x.kieu === 'hoan' ? 'Hoàn' : 'Huỷ'} ${esc(x.ten)} · ${x.so_buoi} buổi${x.so_tien ? ' · trả ' + vnd(x.so_tien) : ''} · ${esc(x.ly_do)} · duyệt: ${esc(x.nguoi_duyet || '')}</div>`).join('')}` : ''}
         </section>
@@ -74,7 +74,7 @@ export async function renderCustomer(view, id) {
       </aside>
     </div>`;
   const reload = () => renderCustomer(view, id);
-  view.querySelector('#edit').onclick = () => editCustomer(k, reload);
+  if (!state.readOnly) view.querySelector('#edit').onclick = () => editCustomer(k, reload);
   view.querySelectorAll('[data-hd]').forEach((tr) => tr.onclick = () => showInvoice(Number(tr.dataset.hd), reload));
   const pd = view.querySelector('#paydebt');
   if (pd) pd.onclick = (e) => { e.preventDefault(); payDebt(k, reload); };

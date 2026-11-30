@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quản lý Spa – xem từ xa</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="app.css">
+  <style>
+    .web-bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; background: var(--primary-soft); border: 1px solid #B7DCD5; border-radius: 12px; padding: 10px 14px; margin-bottom: 16px; font-size: 14px; }
+    .web-bar b { color: var(--primary-dark); }
+    .center { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+    .center .card { max-width: 440px; width: 100%; padding: 28px; }
+    .center h1 { margin-bottom: 6px; }
+    .center ol { padding-left: 20px; line-height: 1.6; font-size: 14px; }
+  </style>
+  <script src="config.js"></script>
+  <script src="vendor/sql-wasm.js"></script>
+  <script src="queries.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async></script>
+</head>
+<body class="readonly">
+  <div id="app"></div>
+  <div id="modal-root"></div>
+  <div id="toast-root" aria-live="polite"></div>
+  <div id="print-area"></div>
+  <script type="module" src="viewer.js"></script>
+</body>
+</html>

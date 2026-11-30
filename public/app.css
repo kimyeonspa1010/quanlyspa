@@ -29,6 +29,7 @@ h1 { font-size: 24px; margin: 0; font-weight: 700; }
 h2 { font-size: 17px; margin: 0 0 12px; font-weight: 700; }
 h3 { font-size: 15px; margin: 0 0 8px; font-weight: 700; }
 .muted { color: var(--muted); }
+body.readonly .w-only { display: none !important; }
 .small { font-size: 13px; }
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .strong { font-weight: 700; }

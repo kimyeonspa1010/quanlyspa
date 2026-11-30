@@ -1,5 +1,5 @@
 // Thiết lập: thông tin spa, tài khoản ngân hàng (mã QR), sao lưu, nhập dữ liệu KiotViet
-import { api, state, esc, fmtDate, toast, reloadData, confirmBox, openModal, logout } from '../app.js';
+import { api, state, esc, fmtDate, toast, reloadData, confirmBox, openModal, logout } from '../core.js';
 
 const BANKS = [['TCB', 'Techcombank'], ['VCB', 'Vietcombank'], ['ICB', 'VietinBank'], ['BIDV', 'BIDV'], ['VBA', 'Agribank'], ['MB', 'MB Bank'], ['ACB', 'ACB'], ['VPB', 'VPBank'], ['TPB', 'TPBank'], ['STB', 'Sacombank'], ['VIB', 'VIB'], ['SHB', 'SHB'], ['MSB', 'MSB'], ['OCB', 'OCB'], ['HDB', 'HDBank']];
 

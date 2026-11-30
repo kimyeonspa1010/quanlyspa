@@ -1,5 +1,5 @@
 // Tổng quan & báo cáo theo ngày / tuần / tháng / quý / năm
-import { api, esc, money, periodRange, periodPicker, bindPeriod, rangeLabel, LOAI } from '../app.js';
+import { api, esc, money, periodRange, periodPicker, bindPeriod, rangeLabel, LOAI } from '../core.js';
 
 const st = { period: 'month', custom: {} };
 

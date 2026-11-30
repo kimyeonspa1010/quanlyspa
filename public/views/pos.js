@@ -1,5 +1,5 @@
 // Màn hình Bán hàng (thu ngân)
-import { api, state, esc, money, vnd, parseMoney, icon, toast, openModal, bindMoneyInputs, LOAI } from '../app.js';
+import { api, state, esc, money, vnd, parseMoney, icon, toast, openModal, bindMoneyInputs, LOAI } from '../core.js';
 import { printInvoice, showInvoice } from './invoices.js';
 import { openQuickEntry } from './quick.js';
 

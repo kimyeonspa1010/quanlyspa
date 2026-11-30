@@ -1,5 +1,5 @@
 // Dịch vụ, gói liệu trình, mỹ phẩm: danh sách, sửa giá, kiểm kho
-import { api, state, esc, money, icon, toast, openModal, bindMoneyInputs, parseMoney, isOwner, reloadData, LOAI } from '../app.js';
+import { api, state, esc, money, icon, toast, openModal, bindMoneyInputs, parseMoney, isOwner, reloadData, LOAI } from '../core.js';
 
 const st = { loai: 'dich_vu', q: '', kiemKho: false, an: false };
 
@@ -12,10 +12,10 @@ export async function renderItems(view) {
     const missingCost = all.filter((i) => i.loai === 'hang_hoa' && i.dang_kd && !i.gia_von).length;
     view.innerHTML = `<div class="page-head"><h1>Dịch vụ & hàng hoá</h1><div class="row">
         <label class="search" style="flex:0 1 280px">${icon('search')}<input id="s" placeholder="Tìm theo tên hoặc mã" value="${esc(st.q)}"></label>
-        ${isOwner() ? `<button class="btn-primary" id="add">${icon('plus')}Thêm mới</button>` : ''}</div></div>
+        ${isOwner() && !state.readOnly ? `<button class="btn-primary" id="add">${icon('plus')}Thêm mới</button>` : ''}</div></div>
       <div class="row" style="margin-bottom:12px"><div class="seg">${Object.entries(LOAI).map(([k, l]) => `<button data-l="${k}" class="${st.loai === k ? 'active' : ''}">${l} (${all.filter((i) => i.loai === k && i.dang_kd).length})</button>`).join('')}</div>
         <label class="row small" style="gap:6px"><input type="checkbox" id="an" ${st.an ? 'checked' : ''} style="height:auto"> Hiện cả mục ngừng kinh doanh</label>
-        ${hh && isOwner() ? `<button id="kk" class="${st.kiemKho ? 'btn-primary' : ''}" style="margin-left:auto">${st.kiemKho ? 'Lưu giá vốn & tồn kho' : 'Kiểm kho / nhập giá vốn'}</button>` : ''}</div>
+        ${hh && isOwner() && !state.readOnly ? `<button id="kk" class="${st.kiemKho ? 'btn-primary' : ''}" style="margin-left:auto">${st.kiemKho ? 'Lưu giá vốn & tồn kho' : 'Kiểm kho / nhập giá vốn'}</button>` : ''}</div>
       ${hh && missingCost ? `<div class="card" style="margin-bottom:12px;background:var(--warn-soft);border-color:#F5C89A">Có <b>${missingCost}</b> mỹ phẩm chưa có giá vốn. Bấm <b>Kiểm kho / nhập giá vốn</b> để điền giá vốn và số tồn thực tế, nhờ đó báo cáo lợi nhuận và tồn kho mới đúng.</div>` : ''}
       <div class="card" style="padding:0"><div class="table-wrap"><table>
         <thead><tr><th>Mã</th><th>Tên</th><th>Nhóm</th><th class="num">Giá bán</th>${hh ? '<th class="num">Giá vốn</th><th class="num">Tồn kho</th>' : ''}${st.loai === 'goi' ? '<th>Gồm</th>' : ''}${st.loai === 'dich_vu' ? '<th class="num">Phút</th>' : ''}<th>Trạng thái</th></tr></thead>
@@ -31,7 +31,7 @@ export async function renderItems(view) {
     view.querySelectorAll('[data-l]').forEach((b) => b.onclick = () => { st.loai = b.dataset.l; st.kiemKho = false; draw(); });
     view.querySelector('#an').onchange = (e) => { st.an = e.target.checked; draw(); };
     const add = view.querySelector('#add'); if (add) add.onclick = () => editItem({ loai: st.loai, dang_kd: 1, thanh_phan: [] }, draw);
-    if (!st.kiemKho && isOwner()) view.querySelectorAll('tr[data-id]').forEach((tr) => tr.onclick = () => editItem(all.find((i) => i.id === Number(tr.dataset.id)), draw));
+    if (!st.kiemKho && isOwner() && !state.readOnly) view.querySelectorAll('tr[data-id]').forEach((tr) => tr.onclick = () => editItem(all.find((i) => i.id === Number(tr.dataset.id)), draw));
     bindMoneyInputs(view);
     const kk = view.querySelector('#kk');
     if (kk) kk.onclick = async () => {

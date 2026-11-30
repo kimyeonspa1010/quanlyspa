@@ -1,7 +1,7 @@
 // Nhập nhanh nhiều hoá đơn bằng văn bản, mỗi dòng một hoá đơn:
 //   Tên khách - SĐT - Dịch vụ - Số tiền - Hình thức (CK / TM / POS, có thể chia: CK 200k + TM 99k)
 // Sau khi đọc, app hiện từng hoá đơn thành form để sửa, rồi thanh toán tất cả một lần.
-import { api, state, esc, money, parseMoney, icon, toast, openModal, bindMoneyInputs } from '../app.js';
+import { api, state, esc, money, parseMoney, icon, toast, openModal, bindMoneyInputs } from '../core.js';
 import { printInvoice } from './invoices.js';
 
 const quick = { text: '', invoices: [] };

@@ -1,10 +1,10 @@
-# Đưa website trong thư mục "site" lên GitHub Pages mỗi khi có thay đổi.
+# Đưa website (thư mục site) và bản web xem từ xa (site/app + các màn hình trong public) lên GitHub Pages.
 name: Website
 
 on:
   push:
     branches: [main]
-    paths: ['site/**', '.github/workflows/pages.yml']
+    paths: ['site/**', 'public/**', 'server/queries.js', 'build/build-site.sh', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -25,8 +25,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Ghep website va ban web xem tu xa
+        run: bash build/build-site.sh
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
