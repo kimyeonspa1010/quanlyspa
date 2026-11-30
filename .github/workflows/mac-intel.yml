@@ -1,5 +1,5 @@
-# Đóng gói riêng bản macOS chip Intel rồi gắn vào bản phát hành đã có.
-# Dùng khi lần phát hành chính chưa có bản Intel (máy Mac của GitHub bận).
+# Đóng gói riêng bản macOS chip Intel (file .zip chứa Quan Ly Spa.app) rồi gắn vào bản phát hành đã có.
+# Chạy trên máy Linux của GitHub vì máy Mac thường phải xếp hàng rất lâu.
 name: Bo sung ban macOS Intel
 
 on:
@@ -15,8 +15,8 @@ permissions:
 
 jobs:
   mac-intel:
-    runs-on: macos-latest
-    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Tao Quan Ly Spa.app va file .dmg (Intel)
+      - name: Tao Quan Ly Spa.app va file .zip (Intel)
         run: |
           set -e
           V=$(node -v)
@@ -39,13 +39,10 @@ jobs:
           chmod +x "$APP/Contents/MacOS/QuanLySpa" "$APP/Contents/Resources/node"
           sed "s/__VERSION__/${{ inputs.version }}/g" build/mac/Info.plist > "$APP/Contents/Info.plist"
           cp build/icon/app.icns "$APP/Contents/Resources/app.icns"
-          codesign --force --deep --sign - "$APP" || echo "Bo qua buoc ky ad-hoc"
-          # Chạy thử node Intel qua Rosetta nếu máy có sẵn
-          arch -x86_64 "$APP/Contents/Resources/node" -e "require('node:sqlite'); console.log('node x64', process.arch, 'sqlite ok')" || echo "Khong chay thu duoc x64 tren may nay"
-          ln -s /Applications stage/Applications
           mkdir -p dist
-          hdiutil create -volname "Quan Ly Spa" -srcfolder stage -ov -format UDZO "dist/QuanLySpa-macOS-Intel.dmg"
+          (cd stage && zip -r -y -X "../dist/QuanLySpa-macOS-Intel.zip" "Quan Ly Spa.app")
+          unzip -Z "dist/QuanLySpa-macOS-Intel.zip" | grep -E "MacOS/QuanLySpa|Resources/node$"
       - name: Gan vao ban phat hanh v${{ inputs.version }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "v${{ inputs.version }}" dist/QuanLySpa-macOS-Intel.dmg --clobber --repo "${{ github.repository }}"
+        run: gh release upload "v${{ inputs.version }}" dist/QuanLySpa-macOS-Intel.zip --clobber --repo "${{ github.repository }}"

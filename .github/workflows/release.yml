@@ -57,8 +57,6 @@ jobs:
         include:
           - arch: arm64
             label: AppleSilicon
-          - arch: x64
-            label: Intel
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -87,8 +85,38 @@ jobs:
           name: mac-${{ matrix.arch }}
           path: dist/*.dmg
 
+  # Bản chip Intel đóng gói trên máy Linux (máy Mac Intel của GitHub thường không có sẵn)
+  mac-intel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Tao Quan Ly Spa.app va file .zip (Intel)
+        run: |
+          set -e
+          V=$(node -v)
+          curl -fsSL "https://nodejs.org/dist/$V/node-$V-darwin-x64.tar.gz" -o node.tgz
+          tar -xzf node.tgz
+          APP="stage/Quan Ly Spa.app"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/app"
+          cp -R server public package.json README.md "$APP/Contents/Resources/app/"
+          cp "node-$V-darwin-x64/bin/node" "$APP/Contents/Resources/node"
+          cp build/mac/launcher.sh "$APP/Contents/MacOS/QuanLySpa"
+          chmod +x "$APP/Contents/MacOS/QuanLySpa" "$APP/Contents/Resources/node"
+          sed "s/__VERSION__/${{ inputs.version }}/g" build/mac/Info.plist > "$APP/Contents/Info.plist"
+          cp build/icon/app.icns "$APP/Contents/Resources/app.icns"
+          mkdir -p dist
+          (cd stage && zip -r -y -X "../dist/QuanLySpa-macOS-Intel.zip" "Quan Ly Spa.app")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-intel
+          path: dist/*.zip
+
   release:
-    needs: [windows, mac]
+    needs: [windows, mac, mac-intel]
     # Vẫn phát hành bản Windows khi máy Mac của GitHub đang bận (bản macOS có thể chạy lại sau)
     if: ${{ always() && needs.windows.result == 'success' }}
     runs-on: ubuntu-latest
@@ -107,5 +135,5 @@ jobs:
             Bản cài Quản lý Spa ${{ inputs.version }}.
             - Windows: QuanLySpa-Setup-Windows.exe
             - macOS chip Apple (M1, M2, M3, M4…): QuanLySpa-macOS-AppleSilicon.dmg
-            - macOS chip Intel: QuanLySpa-macOS-Intel.dmg
+            - macOS chip Intel: QuanLySpa-macOS-Intel.zip (mở file zip, kéo Quan Ly Spa vào Applications)
             Dữ liệu cũ được giữ nguyên khi cài bản mới.
