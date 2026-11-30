@@ -79,6 +79,9 @@ async function callback(url) {
   if (!verifier) throw new GoogleError('Phiên đăng nhập không hợp lệ hoặc đã quá hạn. Hãy bấm "Đăng nhập Google" lại.');
   pending.delete(state);
   const t = await tokenRequest({ code: url.searchParams.get('code'), code_verifier: verifier, grant_type: 'authorization_code', redirect_uri: redirectUri() });
+  if (t.scope && !t.scope.includes('auth/drive.file')) {
+    throw new GoogleError('Bạn chưa tích ô cho phép Google Drive ở màn hình Google hỏi quyền. Hãy bấm "Đăng nhập Google" lại và tích ô Google Drive (hoặc "Chọn tất cả").');
+  }
   if (!t.refresh_token) throw new GoogleError('Google không trả về quyền dùng lâu dài. Hãy vào myaccount.google.com/permissions gỡ app rồi đăng nhập lại.');
   setSetting('gd_refresh_token', t.refresh_token);
   access = { token: t.access_token, exp: Date.now() + (t.expires_in - 60) * 1000 };
@@ -105,6 +108,7 @@ async function gfetch(url, opts = {}) {
     const body = await res.text().catch(() => '');
     let msg = body; try { msg = JSON.parse(body).error.message; } catch {}
     if (res.status === 403 && /has not been used|disabled/i.test(msg)) msg = 'Chưa bật "Google Drive API" trong Google Cloud Console (xem hướng dẫn bước 2).';
+    if (res.status === 403 && /insufficient authentication scopes/i.test(msg)) msg = 'App chưa được cấp quyền Google Drive. Bấm "Ngắt kết nối", rồi "Đăng nhập Google" lại và nhớ tích ô Google Drive ở màn hình Google hỏi quyền.';
     throw new GoogleError(`Google Drive báo lỗi (${res.status}): ${msg}`);
   }
   return res;
