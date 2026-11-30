@@ -84,24 +84,28 @@ async function load() {
   try {
     const about = await (await gfetch(`${DRIVE}/about?fields=user(emailAddress)`)).json();
     web.email = about.user ? about.user.emailAddress : '';
-    const q = encodeURIComponent(`name='${FILE_NAME}' and trashed=false`);
-    const list = await (await gfetch(`${DRIVE}/files?q=${q}&orderBy=modifiedTime desc&pageSize=5&fields=files(id,name,modifiedTime,size)`)).json();
+    const search = encodeURIComponent(`name='${FILE_NAME}' and trashed=false`);
+    const list = await (await gfetch(`${DRIVE}/files?q=${search}&orderBy=modifiedTime desc&pageSize=5&fields=files(id,name,modifiedTime,size)`)).json();
     web.file = (list.files || [])[0];
     if (!web.file) throw new Error('Chưa thấy dữ liệu của app trên Google Drive của tài khoản này. Trên máy quầy, vào Thiết lập → Đồng bộ Google Drive → Đồng bộ ngay, rồi tải lại trang này.');
     st(`Đang tải ${(Number(web.file.size || 0) / 1048576).toFixed(1)} MB…`);
     const buf = new Uint8Array(await (await gfetch(`${DRIVE}/files/${web.file.id}?alt=media`)).arrayBuffer());
-    if (buf[18] === 2) { buf[18] = 1; buf[19] = 1; } // file sao lưu ở chế độ WAL: chuyển sang chế độ thường để mở trong trình duyệt
     st('Đang mở dữ liệu…');
-    const SQL = await initSqlJs({ locateFile: (f) => 'vendor/' + f });
-    if (web.db) web.db.close();
-    web.db = new SQL.Database(buf);
-    web.Q = makeSpaQueries({ q, one, notFound: (m) => new Error(m) });
-    state.transport = router;
-    state.user = { ten: web.email || 'Chủ spa', vai_tro: 'chu' };
-    state.data = await router('/api/bootstrap');
-    shell();
-    route();
+    await openBuffer(buf);
   } catch (e) { renderLogin(e.message); }
+}
+
+async function openBuffer(buf) {
+  if (buf[18] === 2) { buf[18] = 1; buf[19] = 1; } // file ở chế độ WAL: chuyển sang chế độ thường để mở trong trình duyệt
+  const SQL = await initSqlJs({ locateFile: (f) => 'vendor/' + f });
+  if (web.db) web.db.close();
+  web.db = new SQL.Database(buf);
+  web.Q = makeSpaQueries({ q, one, notFound: (m) => new Error(m) });
+  state.transport = router;
+  state.user = { ten: web.email || 'Chủ spa', vai_tro: 'chu' };
+  state.data = await router('/api/bootstrap');
+  shell();
+  route();
 }
 
 function q(sql, ...args) {
@@ -192,16 +196,5 @@ window.addEventListener('hashchange', route);
   renderLogin();
 })();
 
-// Dùng khi kiểm thử: mở thẳng một file dữ liệu không qua Google
-window.__spaOpenBuffer = async (buf, when) => {
-  web.file = { modifiedTime: when || new Date().toISOString() };
-  if (buf[18] === 2) { buf[18] = 1; buf[19] = 1; }
-  const SQL = await initSqlJs({ locateFile: (f) => 'vendor/' + f });
-  web.db = new SQL.Database(buf);
-  web.Q = makeSpaQueries({ q, one, notFound: (m) => new Error(m) });
-  state.transport = router;
-  state.user = { ten: 'Kiểm thử', vai_tro: 'chu' };
-  state.data = await router('/api/bootstrap');
-  shell(); route();
-};
-export { fmtDate };
+// Dùng khi kiểm thử: mở thẳng một file dữ liệu không qua Google (đi qua cùng hàm openBuffer)
+window.__spaOpenBuffer = (buf, when) => { web.file = { modifiedTime: when || new Date().toISOString() }; return openBuffer(buf); };
