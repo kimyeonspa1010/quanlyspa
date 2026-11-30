@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chính sách bảo mật – Quản lý Spa</title>
+  <link rel="icon" href="icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top"><a class="brand" href="./"><img src="icon.png" alt="">Quản lý Spa</a></header>
+  <main class="doc">
+    <h1>Chính sách bảo mật</h1>
+    <p class="updated">Cập nhật ngày 30/11/2026</p>
+
+    <p>“Quản lý Spa” là phần mềm cài trên máy tính của spa. Chính sách này nói rõ app lưu dữ liệu ở đâu và dùng tài khoản Google của bạn vào việc gì.</p>
+
+    <h2>Dữ liệu app lưu</h2>
+    <p>Thông tin khách hàng, hồ sơ da, hoá đơn, thẻ liệu trình, sổ thu chi, nhân viên và thiết lập do spa nhập vào. Tất cả nằm trong một file trên máy tính đã cài app. Nhà phát triển app <b>không</b> nhận, không xem và không lưu bản sao nào của dữ liệu này.</p>
+
+    <h2>Khi bạn kết nối Google</h2>
+    <p>Việc kết nối là tuỳ chọn. Khi bạn bấm “Đăng nhập Google”, app xin hai quyền:</p>
+    <ul>
+      <li><b>Địa chỉ email</b>: chỉ để hiện tài khoản nào đang được kết nối.</li>
+      <li><b>Google Drive, quyền “drive.file”</b>: tạo thư mục “Quan ly Spa” và lưu các bản sao lưu dữ liệu của spa vào đó. Với quyền này, app chỉ thấy các file do chính nó tạo ra, không đọc, không sửa, không xoá được file nào khác trong Google Drive của bạn.</li>
+    </ul>
+    <p>Mã truy cập Google được lưu trong file dữ liệu trên máy của spa, không gửi đi nơi nào khác. Dữ liệu sao lưu đi thẳng từ máy của spa lên Google Drive của bạn, không đi qua máy chủ của nhà phát triển.</p>
+    <p>App không bán, không chia sẻ, không dùng dữ liệu Google để quảng cáo hay huấn luyện mô hình AI. Việc app sử dụng và chuyển thông tin nhận từ Google API tuân thủ <a href="https://developers.google.com/terms/api-services-user-data-policy">Chính sách dữ liệu người dùng của Google API Services</a>, bao gồm các yêu cầu về Sử dụng giới hạn (Limited Use).</p>
+
+    <h2>Ngắt kết nối và xoá dữ liệu</h2>
+    <ul>
+      <li>Trong app: <b>Thiết lập → Đồng bộ Google Drive → Ngắt kết nối</b>. App xoá mã truy cập và báo Google thu hồi quyền.</li>
+      <li>Hoặc vào <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a> để gỡ quyền của app.</li>
+      <li>Các bản sao lưu nằm trong thư mục “Quan ly Spa” trên Google Drive của bạn. Bạn tự xoá được bất cứ lúc nào.</li>
+      <li>Xoá dữ liệu trên máy: gỡ app và xoá thư mục dữ liệu (Windows: <code>%APPDATA%\QuanLySpa</code>; macOS: <code>~/Library/Application Support/QuanLySpa</code>).</li>
+    </ul>
+
+    <h2>Liên hệ</h2>
+    <p>Kim Yeon Beauty · <a href="mailto:kimyeonspa1010@gmail.com">kimyeonspa1010@gmail.com</a></p>
+
+    <div class="en">
+      <h2>Privacy policy (English summary)</h2>
+      <p>“Quản lý Spa” is a desktop app that stores all spa data (customers, invoices, treatment cards, cash book) in a local file on the user's own computer. The developer does not receive or store any of this data.</p>
+      <p>Connecting a Google account is optional. The app requests the user's email address (to show which account is connected) and the <code>drive.file</code> scope, used only to create a “Quan ly Spa” folder and upload backup copies of the spa's own database to the user's own Google Drive. The app can only access files it created. OAuth tokens are stored locally on the user's computer and are never sent to the developer or any third party. Google user data is not sold, shared, used for advertising, or used to train AI models.</p>
+      <p>The app's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+      <p>Users can disconnect at any time in Settings → Google Drive sync → Disconnect, or at myaccount.google.com/permissions. Contact: kimyeonspa1010@gmail.com.</p>
+    </div>
+  </main>
+  <footer><div class="wrap"><span>Quản lý Spa · Kim Yeon Beauty</span><nav aria-label="Chân trang"><a href="./">Trang chủ</a><a href="terms.html">Điều khoản sử dụng</a></nav></div></footer>
+</body>
+</html>

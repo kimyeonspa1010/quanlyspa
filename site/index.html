@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quản lý Spa – phần mềm bán hàng, liệu trình, sổ quỹ cho spa chăm sóc da</title>
+  <meta name="description" content="Phần mềm quản lý spa chăm sóc da chạy trên máy tính Windows và macOS: bán hàng, thẻ liệu trình, khách hàng, kho, sổ quỹ, báo cáo, hoa hồng nhân viên. Dữ liệu nằm trên máy của bạn.">
+  <link rel="icon" href="icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="./"><img src="icon.png" alt="">Quản lý Spa</a>
+    <nav aria-label="Mục chính"><a href="#tinh-nang">Tính năng</a><a href="#tai-ve">Tải về</a><a href="#du-lieu">Dữ liệu của bạn</a></nav>
+  </header>
+
+  <main>
+    <div class="wrap hero">
+      <div>
+        <h1>Quầy thu ngân cho spa chăm sóc da</h1>
+        <p class="lead">Bán dịch vụ, trừ buổi thẻ liệu trình, ghi sổ thu chi và xem báo cáo trên chính máy tính ở quầy. Máy thứ hai trong spa dùng chung qua wifi.</p>
+        <div class="cta" id="cta">
+          <a class="btn main" data-asset="QuanLySpa-Setup-Windows.exe" href="#tai-ve">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5l7.5-1v7H3zM11.5 4.3L21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/></svg>Tải cho Windows</a>
+          <a class="btn" href="#tai-ve">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.5 2-3.6-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.8-.8-3-.8c-1.5 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.5 1.3-2.6-.1 0-2.5-.9-2.5-3.7zM14.1 5.6c.6-.8 1.1-1.8 1-2.9-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.7-1 2.8 1 .1 2.1-.5 2.7-1.3z"/></svg>Tải cho macOS</a>
+          <span class="cta-note">Miễn phí · cài xong là dùng, không cần cài thêm phần mềm nào khác</span>
+        </div>
+      </div>
+
+      <div class="printer" aria-label="Ví dụ bill in ra từ app">
+        <div class="slot"></div>
+        <div class="receipt">
+          <h3>HOÁ ĐƠN BÁN HÀNG</h3>
+          <div class="c muted">BH000128 · 30/11/2026 15:20</div>
+          <hr>
+          <div class="row"><span>Khách: Ngọc Anh</span><span class="muted">Khách cũ</span></div>
+          <hr>
+          <div class="row"><span>Lấy nhân mụn chuyên sâu</span><span>249.000</span></div>
+          <div class="muted">KTV Linh</div>
+          <div class="row" style="margin-top:8px"><span>Gội dưỡng sinh combo 1</span><span>0</span></div>
+          <div class="muted">Trừ thẻ liệu trình · buổi 5/10</div>
+          <div class="dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="now"></i><i></i><i></i><i></i><i></i><i></i></div>
+          <hr>
+          <div class="row total"><span>Khách cần trả</span><span>249.000</span></div>
+          <div class="row muted"><span>Chuyển khoản</span><span>249.000</span></div>
+          <hr>
+          <div class="c muted">Cảm ơn quý khách, hẹn gặp lại!</div>
+        </div>
+      </div>
+    </div>
+
+    <section class="block" id="tinh-nang">
+      <div class="wrap">
+        <h2>Theo đúng một ngày làm việc ở spa</h2>
+        <p class="intro">Làm cho spa chăm sóc da: dịch vụ lẻ, gói nhiều buổi, mỹ phẩm bán kèm và kỹ thuật viên hưởng hoa hồng.</p>
+        <div class="moments">
+          <div>
+            <h3>Ở quầy</h3><p class="when">Khi khách đến và thanh toán</p>
+            <ul>
+              <li>Tìm khách bằng số điện thoại<span>Thấy ngay dị ứng, công nợ, số buổi còn lại</span></li>
+              <li>Trừ buổi vào thẻ liệu trình<span>Một chạm, bill ghi rõ buổi thứ mấy</span></li>
+              <li>Tiền mặt, chuyển khoản có mã QR, quẹt thẻ<span>Chia nhiều hình thức trong một hoá đơn</span></li>
+              <li>Nhập nhanh cả chục hoá đơn bằng chữ<span>“Yến – 0398… – nặn mụn chuyên sâu – 249k – TM”</span></li>
+            </ul>
+          </div>
+          <div>
+            <h3>Với khách</h3><p class="when">Hồ sơ và liệu trình</p>
+            <ul>
+              <li>Hồ sơ da<span>Loại da, vấn đề da, dị ứng, ghi chú</span></li>
+              <li>Thẻ liệu trình nhiều buổi<span>Đã làm, còn lại, giá trị còn lại</span></li>
+              <li>Hoàn hoặc huỷ thẻ<span>Chỉ chủ spa duyệt, tự tạo phiếu chi</span></li>
+              <li>Lịch sử mua và điều trị, công nợ<span>Thu nợ ngay trên hồ sơ khách</span></li>
+            </ul>
+          </div>
+          <div>
+            <h3>Cuối ngày</h3><p class="when">Sổ sách và báo cáo</p>
+            <ul>
+              <li>Sổ quỹ thu – chi<span>Tồn quỹ theo tiền mặt và ngân hàng</span></li>
+              <li>Báo cáo ngày, tuần, tháng, quý, năm<span>Doanh thu, chi, dịch vụ bán chạy</span></li>
+              <li>Hoa hồng nhân viên<span>Mức do chủ spa tự đặt, tính cả tip</span></li>
+              <li>Chuyển dữ liệu từ KiotViet<span>Khách, hoá đơn, thẻ dịch vụ, sổ quỹ</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="tai-ve">
+      <div class="wrap">
+        <h2>Tải về</h2>
+        <p class="intro">Cài trên máy tính ở quầy. Máy thứ hai không cần cài, chỉ cần mở trình duyệt.</p>
+        <div class="downloads">
+          <div class="dl" data-os="win"><div><b>Windows 10 / 11</b><div class="sub">QuanLySpa-Setup-Windows.exe</div></div>
+            <a class="btn main" data-asset="QuanLySpa-Setup-Windows.exe" href="#">Tải bản Windows</a></div>
+          <div class="dl" data-os="mac-arm"><div><b>macOS, chip Apple (M1, M2, M3, M4)</b><div class="sub">QuanLySpa-macOS-AppleSilicon.dmg · máy Mac từ cuối 2020 trở đi</div></div>
+            <a class="btn main" data-asset="QuanLySpa-macOS-AppleSilicon.dmg" href="#">Tải bản chip Apple</a></div>
+          <div class="dl" data-os="mac-intel"><div><b>macOS, chip Intel</b><div class="sub">QuanLySpa-macOS-Intel.dmg · máy Mac đời cũ hơn</div></div>
+            <a class="btn" data-asset="QuanLySpa-macOS-Intel.dmg" href="#">Tải bản chip Intel</a></div>
+        </div>
+        <p class="small" id="all-releases">Không biết Mac của mình dùng chip nào: bấm biểu tượng Apple ở góc trái màn hình → Giới thiệu về máy Mac này, xem dòng “Chip”.</p>
+
+        <div class="steps">
+          <div>
+            <h3>Cài trên Windows</h3>
+            <ol>
+              <li>Mở file vừa tải. Nếu Windows hiện “Windows đã bảo vệ PC của bạn”, bấm <b>Thông tin thêm → Vẫn chạy</b>.</li>
+              <li>Bấm Tiếp theo đến khi xong. Biểu tượng <b>Quản lý Spa</b> xuất hiện ngoài màn hình.</li>
+              <li>Lần đầu mở, nếu Windows hỏi về tường lửa, chọn <b>Cho phép</b> để máy thứ hai kết nối được.</li>
+              <li>Đăng nhập bằng mã PIN <b>1234</b>, rồi đổi mã PIN ngay.</li>
+            </ol>
+          </div>
+          <div>
+            <h3>Cài trên macOS</h3>
+            <ol>
+              <li>Mở file .dmg, kéo <b>Quản lý Spa</b> vào thư mục <b>Applications</b>.</li>
+              <li>Mở app lần đầu. Nếu Mac báo không mở được, vào <b>Cài đặt hệ thống → Quyền riêng tư &amp; Bảo mật</b>, kéo xuống bấm <b>Vẫn mở</b>.</li>
+              <li>App chạy nền và tự mở trình duyệt. Muốn tắt: vào <b>Thiết lập → Tắt app</b>.</li>
+              <li>Đăng nhập bằng mã PIN <b>1234</b>, rồi đổi mã PIN ngay.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="du-lieu">
+      <div class="wrap">
+        <h2>Dữ liệu nằm trên máy của bạn</h2>
+        <div class="data">
+          <div>
+            <p>Khách hàng, hoá đơn, sổ quỹ được lưu trong một file trên máy tính ở quầy. App không gửi dữ liệu của spa về cho bất kỳ ai và chạy được khi mất Internet.</p>
+            <p>App tự sao lưu mỗi ngày và giữ 30 bản gần nhất.</p>
+          </div>
+          <div>
+            <p>Nếu bạn đăng nhập Gmail của spa, app đẩy bản sao lưu lên thư mục “Quan ly Spa” trong Google Drive <b>của chính bạn</b>. App chỉ có quyền với các file do nó tạo ra, không đọc được file khác trong Drive.</p>
+            <p><a href="privacy.html">Đọc chính sách bảo mật</a></p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>Quản lý Spa · Kim Yeon Beauty · <a href="mailto:kimyeonspa1010@gmail.com">kimyeonspa1010@gmail.com</a></span>
+      <nav aria-label="Chân trang"><a href="privacy.html">Chính sách bảo mật</a><a href="terms.html">Điều khoản sử dụng</a><a id="rel-link" href="#">Tất cả phiên bản</a></nav>
+    </div>
+  </footer>
+
+  <script>
+    // Link tải lấy từ mục Releases của kho GitHub chứa website này (tên-tài-khoản.github.io/tên-kho/)
+    (function () {
+      var host = location.hostname.match(/^([^.]+)\.github\.io$/);
+      var repo = location.pathname.split('/').filter(Boolean)[0];
+      var base = host && repo ? 'https://github.com/' + host[1] + '/' + repo + '/releases' : null;
+      document.querySelectorAll('[data-asset]').forEach(function (a) {
+        a.href = base ? base + '/latest/download/' + a.dataset.asset : '#tai-ve';
+      });
+      var rel = document.getElementById('rel-link');
+      if (base) rel.href = base; else rel.remove();
+      // Đánh dấu bản phù hợp với máy đang xem
+      var ua = navigator.userAgent, os = /Mac/.test(ua) ? 'mac-arm' : /Win/.test(ua) ? 'win' : '';
+      var row = os && document.querySelector('[data-os="' + os + '"]');
+      if (row) row.classList.add('mine');
+    })();
+  </script>
+</body>
+</html>

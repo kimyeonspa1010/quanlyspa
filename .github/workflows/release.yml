@@ -1,0 +1,107 @@
+# Đóng gói bản cài Windows (.exe) và macOS (.dmg), rồi đăng lên mục Releases.
+# Cách chạy: tab Actions → "Phat hanh ban cai" → Run workflow → nhập số phiên bản.
+name: Phat hanh ban cai
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Số phiên bản, ví dụ 0.2.0'
+        required: true
+        default: '0.2.0'
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Chuan bi file
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force stage/win | Out-Null
+          Copy-Item -Recurse server, public stage/win/
+          Copy-Item package.json, README.md stage/win/
+          Copy-Item (Get-Command node).Source stage/win/node.exe
+          Copy-Item "build/windows/Quan Ly Spa.cmd" stage/win/
+          Copy-Item build/icon/app.ico stage/win/app.ico
+          & stage/win/node.exe -e "require('node:sqlite'); console.log('node', process.version, 'sqlite ok')"
+      - name: Dong goi bang Inno Setup
+        shell: pwsh
+        env:
+          APP_VERSION: ${{ inputs.version }}
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          }
+          & $iscc build/windows/QuanLySpa.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*.exe
+
+  mac:
+    runs-on: macos-latest
+    strategy:
+      matrix:
+        include:
+          - arch: arm64
+            label: AppleSilicon
+          - arch: x64
+            label: Intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Tao Quan Ly Spa.app va file .dmg
+        run: |
+          set -e
+          V=$(node -v)
+          curl -fsSL "https://nodejs.org/dist/$V/node-$V-darwin-${{ matrix.arch }}.tar.gz" -o node.tgz
+          tar -xzf node.tgz
+          APP="stage/Quan Ly Spa.app"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/app"
+          cp -R server public package.json README.md "$APP/Contents/Resources/app/"
+          cp "node-$V-darwin-${{ matrix.arch }}/bin/node" "$APP/Contents/Resources/node"
+          cp build/mac/launcher.sh "$APP/Contents/MacOS/QuanLySpa"
+          chmod +x "$APP/Contents/MacOS/QuanLySpa" "$APP/Contents/Resources/node"
+          sed "s/__VERSION__/${{ inputs.version }}/g" build/mac/Info.plist > "$APP/Contents/Info.plist"
+          cp build/icon/app.icns "$APP/Contents/Resources/app.icns"
+          codesign --force --deep --sign - "$APP" || echo "Bo qua buoc ky ad-hoc"
+          ln -s /Applications stage/Applications
+          mkdir -p dist
+          hdiutil create -volname "Quan Ly Spa" -srcfolder stage -ov -format UDZO "dist/QuanLySpa-macOS-${{ matrix.label }}.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-${{ matrix.arch }}
+          path: dist/*.dmg
+
+  release:
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ inputs.version }}
+          name: Quản lý Spa ${{ inputs.version }}
+          make_latest: true
+          files: dist/*
+          body: |
+            Bản cài Quản lý Spa ${{ inputs.version }}.
+            - Windows: QuanLySpa-Setup-Windows.exe
+            - macOS chip Apple (M1, M2, M3, M4…): QuanLySpa-macOS-AppleSilicon.dmg
+            - macOS chip Intel: QuanLySpa-macOS-Intel.dmg
+            Dữ liệu cũ được giữ nguyên khi cài bản mới.
