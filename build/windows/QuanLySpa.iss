@@ -36,8 +36,24 @@ Type: filesandordirs; Name: "{app}\public"
 Source: "..\..\stage\win\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
-Name: "{autoprograms}\Quản lý Spa"; Filename: "{app}\Quan Ly Spa.cmd"; WorkingDir: "{app}"; IconFilename: "{app}\app.ico"
-Name: "{autodesktop}\Quản lý Spa"; Filename: "{app}\Quan Ly Spa.cmd"; WorkingDir: "{app}"; IconFilename: "{app}\app.ico"; Tasks: desktopicon
+; Mở app chạy ẩn (không có cửa sổ đen). Tắt app: Thiết lập → Tắt app.
+Name: "{autoprograms}\Quản lý Spa"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\Quan Ly Spa.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\app.ico"
+Name: "{autodesktop}\Quản lý Spa"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\Quan Ly Spa.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\app.ico"; Tasks: desktopicon
+; Mở kèm cửa sổ đen để xem thông báo khi cần kiểm tra lỗi
+Name: "{autoprograms}\Quản lý Spa (hiện cửa sổ kiểm tra lỗi)"; Filename: "{app}\Quan Ly Spa.cmd"; WorkingDir: "{app}"; IconFilename: "{app}\app.ico"
 
 [Run]
-Filename: "{app}\Quan Ly Spa.cmd"; Description: "Mở Quản lý Spa ngay"; Flags: postinstall nowait shellexec skipifsilent
+Filename: "{sys}\wscript.exe"; Parameters: """{app}\Quan Ly Spa.vbs"""; Description: "Mở Quản lý Spa ngay"; Flags: postinstall nowait skipifsilent
+
+[UninstallRun]
+Filename: "powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -Command ""Get-Process node -ErrorAction SilentlyContinue | Where-Object {{ $_.Path -like '{app}\*' } | Stop-Process -Force"""; Flags: runhidden; RunOnceId: "TatApp"
+
+[Code]
+// Tắt app đang chạy ẩn trước khi cập nhật, để chép đè được file
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var Code: Integer;
+begin
+  Exec('powershell.exe', '-NoProfile -WindowStyle Hidden -Command "Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -like ''' + ExpandConstant('{app}') + '\*'' } | Stop-Process -Force"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Sleep(800);
+  Result := '';
+end;

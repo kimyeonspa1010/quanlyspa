@@ -28,7 +28,7 @@ jobs:
           Copy-Item -Recurse server, public stage/win/
           Copy-Item package.json, README.md stage/win/
           Copy-Item (Get-Command node).Source stage/win/node.exe
-          Copy-Item "build/windows/Quan Ly Spa.cmd" stage/win/
+          Copy-Item "build/windows/Quan Ly Spa.cmd", "build/windows/Quan Ly Spa.vbs" stage/win/
           Copy-Item build/icon/app.ico stage/win/app.ico
           & stage/win/node.exe -e "require('node:sqlite'); console.log('node', process.version, 'sqlite ok')"
       - name: Dong goi bang Inno Setup
