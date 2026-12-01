@@ -94,8 +94,17 @@ async function renderGoogle(box) {
   const cfg = `<div class="form-grid"><label class="field">Client ID<input id="gd-id" value="${esc(g.client_id || '')}" placeholder="…apps.googleusercontent.com"></label>
       <label class="field">Client secret<input id="gd-secret" type="password" placeholder="${g.configured ? 'Đã lưu (để trống = giữ nguyên)' : 'GOCSPX-…'}"></label></div>
     <div class="row" style="margin-top:10px"><button id="gd-save">Lưu</button>
-      ${g.configured && !g.connected ? '<button class="btn-primary" id="gd-login">Đăng nhập Google</button>' : ''}</div>`;
-  if (!g.connected) {
+      ${g.configured && !g.connected && !g.builtin ? '<button class="btn-primary" id="gd-login">Đăng nhập Google</button>' : ''}</div>`;
+  const who = (g.allowed_emails || []).join(', ');
+  if (!g.connected && g.builtin) {
+    // Bản cài đã có sẵn Client ID và secret: chỉ cần đăng nhập đúng Gmail của spa
+    box.innerHTML = `<h2>Đồng bộ Google Drive (đăng nhập Gmail)</h2>
+      <p style="margin-top:0">App <b>tự đẩy dữ liệu lên Google Drive</b> mỗi 15 phút khi có thay đổi, giữ 30 bản theo ngày, và cho bản web trên điện thoại dùng được.</p>
+      <button class="btn-primary btn-lg" id="gd-login">Đăng nhập Google</button>
+      <p class="small muted" style="margin-bottom:0">${who ? `Chỉ đăng nhập được bằng <b>${esc(who)}</b>. ` : ''}Ở màn hình Google hỏi quyền, nhớ <b>tích ô Google Drive</b>.</p>
+      ${g.last_error ? `<div class="small danger" style="margin-top:8px">${esc(g.last_error)}</div>` : ''}
+      <details style="margin-top:12px"><summary class="small muted" style="cursor:pointer">Dùng Client ID / secret khác</summary>${cfg}</details>`;
+  } else if (!g.connected) {
     box.innerHTML = `<h2>Đồng bộ Google Drive (đăng nhập Gmail)</h2>
       <p style="margin-top:0">Kết nối Gmail của spa để app <b>tự đẩy dữ liệu lên Google Drive</b> mỗi 15 phút khi có thay đổi, và giữ 30 bản theo ngày. Máy hỏng hay đổi máy thì cài app, đăng nhập cùng Gmail và khôi phục lại toàn bộ dữ liệu.</p>
       ${guide}${cfg}${g.last_error ? `<div class="small danger" style="margin-top:8px">${esc(g.last_error)}</div>` : ''}`;
@@ -107,7 +116,7 @@ async function renderGoogle(box) {
       ${g.last_error ? `<div class="small danger" style="margin-top:8px">Lỗi gần nhất: ${esc(g.last_error)}</div>` : ''}
       <div class="row" style="margin-top:12px"><button class="btn-primary" id="gd-sync">Đồng bộ ngay</button><button id="gd-list">Các bản trên Google Drive / khôi phục</button>
         <button class="btn-danger" id="gd-off" style="margin-left:auto">Ngắt kết nối</button></div>
-      <details style="margin-top:12px"><summary class="small muted" style="cursor:pointer">Đổi Client ID / secret</summary>${cfg}</details>`;
+      ${g.builtin ? '' : `<details style="margin-top:12px"><summary class="small muted" style="cursor:pointer">Đổi Client ID / secret</summary>${cfg}</details>`}`;
   }
   const $ = (id) => box.querySelector('#' + id);
   const again = () => renderGoogle(box);

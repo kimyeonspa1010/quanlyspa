@@ -4,7 +4,7 @@ name: Website
 on:
   push:
     branches: [main]
-    paths: ['site/**', 'public/**', 'server/queries.js', 'build/build-site.sh', '.github/workflows/pages.yml']
+    paths: ['site/**', 'public/**', 'server/queries.js', 'server/actions.js', 'build/build-site.sh', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -26,6 +26,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
       - name: Ghep website va ban web xem tu xa
+        env:
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
         run: bash build/build-site.sh
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -21,6 +21,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: v${{ inputs.version }}
+      - name: Ghi thong tin Google cai san
+        shell: bash
+        env:
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: |
+          if [ -n "$GOOGLE_CLIENT_SECRET" ]; then
+            printf '{"client_secret":"%s"}' "$GOOGLE_CLIENT_SECRET" > server/google-builtin.json
+            echo "Da cai san Google client secret"
+          else
+            echo "::warning::Chua co GOOGLE_CLIENT_SECRET trong Settings > Secrets cua kho, ban cai se phai nhap tay"
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: '24'

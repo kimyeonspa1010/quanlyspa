@@ -65,6 +65,7 @@ function signIn(chooseAccount = false) {
     const tc = google.accounts.oauth2.initTokenClient({
       client_id: clientId(),
       scope: SCOPE,
+      ...((window.SPA_ALLOWED_EMAILS || []).length === 1 ? { hint: window.SPA_ALLOWED_EMAILS[0] } : {}),
       callback: (r) => {
         if (r.error) return reject(new Error('Google báo: ' + (r.error_description || r.error)));
         if (!google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) return reject(new Error('Chưa tích ô cho phép Google Drive. Bấm đăng nhập lại và tích ô đó.'));
@@ -97,6 +98,12 @@ async function load() {
   try {
     const about = await (await gfetch(`${DRIVE}/about?fields=user(emailAddress)`)).json();
     web.email = about.user ? about.user.emailAddress : '';
+    const allowed = (window.SPA_ALLOWED_EMAILS || []).map((e) => e.toLowerCase());
+    if (allowed.length && !allowed.includes(web.email.toLowerCase())) {
+      const who = web.email;
+      signOut(`Tài khoản ${who || 'này'} không được phép. Hãy đăng nhập bằng ${window.SPA_ALLOWED_EMAILS.join(', ')}.`);
+      return;
+    }
     const fsearch = encodeURIComponent(`name='${FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
     const folders = await (await gfetch(`${DRIVE}/files?q=${fsearch}&fields=files(id)`)).json();
     web.folderId = folders.files && folders.files[0] ? folders.files[0].id : '';

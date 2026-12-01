@@ -8,6 +8,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { db, DATA_DIR, RESTORE_FILE, now, getSetting, setSetting } = require('./db');
+const BUILTIN = require('./google-builtin');
+
+// Client ID / secret: ưu tiên cái chủ spa tự nhập ở Thiết lập, nếu không có thì dùng bộ cài sẵn
+const clientId = () => getSetting('gd_client_id') || BUILTIN.client_id;
+const clientSecret = () => getSetting('gd_client_secret') || (clientId() === BUILTIN.client_id ? BUILTIN.client_secret : '');
+const builtinReady = () => !!(BUILTIN.client_id && BUILTIN.client_secret);
+const emailAllowed = (e) => !BUILTIN.allowed_emails.length || BUILTIN.allowed_emails.map((x) => x.toLowerCase()).includes(String(e || '').toLowerCase());
 
 const PORT = Number(process.env.PORT) || 3000;
 const SCOPES = 'openid email https://www.googleapis.com/auth/drive.file';
@@ -27,7 +34,9 @@ let syncing = null;
 
 function status() {
   return {
-    configured: !!(getSetting('gd_client_id') && getSetting('gd_client_secret')),
+    configured: !!(clientId() && clientSecret()),
+    builtin: builtinReady() && [BUILTIN.client_id, ''].includes(getSetting('gd_client_id')),
+    allowed_emails: BUILTIN.allowed_emails,
     connected: !!getSetting('gd_refresh_token'),
     email: getSetting('gd_email'),
     client_id: getSetting('gd_client_id'),
@@ -46,21 +55,22 @@ function saveConfig(b) {
 }
 
 function authUrl() {
-  const id = getSetting('gd_client_id');
-  if (!id || !getSetting('gd_client_secret')) throw new GoogleError('Chưa nhập Client ID và Client secret của Google');
+  const id = clientId();
+  if (!id || !clientSecret()) throw new GoogleError('Chưa nhập Client ID và Client secret của Google');
   const state = b64url(crypto.randomBytes(16));
   const verifier = b64url(crypto.randomBytes(48));
   pending.set(state, verifier);
   const challenge = b64url(crypto.createHash('sha256').update(verifier).digest());
   const p = new URLSearchParams({ client_id: id, redirect_uri: redirectUri(), response_type: 'code', scope: SCOPES, access_type: 'offline',
     prompt: 'consent', state, code_challenge: challenge, code_challenge_method: 'S256' });
+  if (BUILTIN.allowed_emails.length === 1) p.set('login_hint', BUILTIN.allowed_emails[0]);
   return { url: 'https://accounts.google.com/o/oauth2/v2/auth?' + p };
 }
 
 async function tokenRequest(params) {
   const res = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ client_id: getSetting('gd_client_id'), client_secret: getSetting('gd_client_secret'), ...params }),
+    body: new URLSearchParams({ client_id: clientId(), client_secret: clientSecret(), ...params }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -83,9 +93,13 @@ async function callback(url) {
     throw new GoogleError('Bạn chưa tích ô cho phép Google Drive ở màn hình Google hỏi quyền. Hãy bấm "Đăng nhập Google" lại và tích ô Google Drive (hoặc "Chọn tất cả").');
   }
   if (!t.refresh_token) throw new GoogleError('Google không trả về quyền dùng lâu dài. Hãy vào myaccount.google.com/permissions gỡ app rồi đăng nhập lại.');
+  const me = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + t.access_token } }).then((r) => r.json()).catch(() => ({}));
+  if (!emailAllowed(me.email)) {
+    fetch('https://oauth2.googleapis.com/revoke?token=' + encodeURIComponent(t.refresh_token), { method: 'POST' }).catch(() => {});
+    throw new GoogleError(`Tài khoản ${me.email || 'này'} không được phép. App này chỉ dùng Gmail ${BUILTIN.allowed_emails.join(', ')}.`);
+  }
   setSetting('gd_refresh_token', t.refresh_token);
   access = { token: t.access_token, exp: Date.now() + (t.expires_in - 60) * 1000 };
-  const me = await gfetch('https://www.googleapis.com/oauth2/v3/userinfo').then((r) => r.json());
   setSetting('gd_email', me.email || '');
   setSetting('gd_folder_id', ''); setSetting('gd_latest_id', '');
   setSetting('gd_last_error', '');
