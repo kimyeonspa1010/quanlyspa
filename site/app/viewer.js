@@ -5,7 +5,7 @@
 // 3. Máy quầy kiểm tra Drive mỗi phút, chạy phiếu bằng chính chức năng ở quầy (mã hoá đơn chính thức do máy quầy cấp),
 //    rồi đồng bộ lại. Nhờ vậy hai bên không bao giờ ghi đè dữ liệu của nhau.
 // Dữ liệu chỉ đi giữa Google Drive và trình duyệt này, không qua máy chủ nào khác.
-import { state, esc, icon, toast, money } from './core.js';
+import { state, esc, icon, toast, money, BANKS, reloadData } from './core.js';
 import { renderPos } from './views/pos.js';
 import { renderCustomers, renderCustomer } from './views/customers.js';
 import { renderInvoices } from './views/invoices.js';
@@ -13,6 +13,7 @@ import { renderItems } from './views/items.js';
 import { renderCashbook } from './views/cashbook.js';
 import { renderReports } from './views/reports.js';
 import { renderStaff } from './views/staff.js';
+import { renderExport } from './views/export.js';
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const DRIVE = 'https://www.googleapis.com/drive/v3';
@@ -58,7 +59,7 @@ function renderLogin(msg = '') {
 }
 
 // ---------- Google ----------
-function signIn() {
+function signIn(chooseAccount = false) {
   return new Promise((resolve, reject) => {
     if (!window.google || !google.accounts || !google.accounts.oauth2) return reject(new Error('Chưa tải được thư viện đăng nhập Google. Kiểm tra mạng rồi tải lại trang.'));
     const tc = google.accounts.oauth2.initTokenClient({
@@ -74,7 +75,7 @@ function signIn() {
       },
       error_callback: (e) => reject(new Error(e.type === 'popup_closed' ? 'Bạn đã đóng cửa sổ đăng nhập' : 'Không mở được cửa sổ đăng nhập Google: ' + (e.message || e.type))),
     });
-    tc.requestAccessToken();
+    tc.requestAccessToken(chooseAccount ? { prompt: 'select_account' } : {});
   });
 }
 
@@ -195,6 +196,8 @@ async function router(path, body) {
     case 'items': return Q.listItems();
     case 'cashbook': return Q.cashbook(p);
     case 'report': return Q.report(p);
+    case 'analytics': return Q.analytics(p);
+    case 'export': return Q.exportRows(p);
     case 'staff-report': return Q.staffReport(p);
     case 'staff': if (sub === 'detail') return Q.staffDetail(id, p); break;
     case 'commission-rules': return Q.getRules();
@@ -213,6 +216,7 @@ const WRITES = [
   [/^\/api\/cashbook$/, 'addVoucher'],
   [/^\/api\/staff$/, 'saveStaff', 'nhan_vien'],
   [/^\/api\/commission-rules$/, 'saveRules'],
+  [/^\/api\/settings$/, 'saveSettings'],
 ];
 const PATH_TABLE = { customers: 'khach_hang', invoices: 'hoa_don', cards: 'the_lieu_trinh' };
 const FIELD_TABLE = { khach_id: 'khach_hang', hang_hoa_id: 'hang_hoa', dich_vu_id: 'hang_hoa', tu_van_id: 'nhan_vien', ktv_ids: 'nhan_vien', the_id: 'the_lieu_trinh' };
@@ -281,6 +285,7 @@ function describe(path, body, result) {
   if (path === '/api/cashbook') return `Phiếu ${body.loai === 'chi' ? 'chi' : 'thu'} ${money(body.so_tien)}đ – ${body.danh_muc || ''}`;
   if (path === '/api/staff') return 'Nhân viên ' + (body.ten || '');
   if (path === '/api/commission-rules') return 'Sửa mức hoa hồng';
+  if (path === '/api/settings') return 'Sửa thông tin spa / tài khoản ngân hàng';
   return path;
 }
 
@@ -325,6 +330,73 @@ async function write(path, body) {
   return result;
 }
 
+function signOut(msg = '') {
+  if (web.token && window.google && google.accounts) google.accounts.oauth2.revoke(web.token, () => {});
+  web.token = ''; web.exp = 0; sessionStorage.removeItem('spa_web_token'); state.transport = null;
+  renderLogin(msg);
+}
+
+// ---------- Thiết lập trên bản web ----------
+async function renderWebSettings(view) {
+  const s = state.data.settings;
+  const f = (k, label, ph = '') => `<label class="field">${label}<input data-k="${k}" value="${esc(s[k] || '')}" placeholder="${esc(ph)}"></label>`;
+  const when = web.file ? new Date(web.file.modifiedTime).toLocaleString('vi-VN') : '?';
+  const left = web.exp ? Math.max(0, Math.round((web.exp - Date.now()) / 60000)) : 0;
+  view.innerHTML = `<div class="page-head"><h1>Thiết lập</h1></div>
+    <div class="cols"><div class="main stack">
+      <section class="card"><h2>Tài khoản Google (Gmail)</h2>
+        <div class="spread" style="flex-wrap:wrap;gap:10px"><div><span class="badge ok">Đã kết nối</span> <b>${esc(web.email || '')}</b>
+          <div class="small muted" style="margin-top:4px">Dữ liệu máy quầy đồng bộ lúc ${esc(when)} · thư mục "Quan ly Spa" trên Google Drive</div>
+          <div class="small muted">Phiên đăng nhập còn khoảng ${left} phút (Google giới hạn 1 giờ cho trang web).</div></div>
+          <div class="row"><button id="w-reload">Tải bản mới nhất</button><button id="w-switch">Đổi tài khoản Google</button><button class="btn-danger" id="w-out">Đăng xuất</button></div></div>
+        ${web.queueSupported ? '' : '<p class="danger small strong" style="margin-bottom:0">Máy quầy đang chạy bản cũ nên chỉ xem được. Cài bản mới trên máy quầy để sửa được từ xa.</p>'}</section>
+      <section class="card"><h2>Thông tin in trên bill</h2><div class="form-grid">
+        ${f('ten_spa', 'Tên spa', 'Ví dụ: Kim Yeon Beauty')}${f('sdt', 'Số điện thoại')}${f('dia_chi', 'Địa chỉ')}${f('loi_cam_on', 'Lời cảm ơn cuối bill', 'Cảm ơn quý khách, hẹn gặp lại!')}</div></section>
+      <section class="card"><h2>Tài khoản nhận chuyển khoản (tạo mã QR)</h2><div class="form-grid">
+        <label class="field">Ngân hàng<select data-k="ngan_hang"><option value="">— Chọn —</option>${BANKS.map(([c, n]) => `<option value="${c}" ${s.ngan_hang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        ${f('so_tai_khoan', 'Số tài khoản')}${f('chu_tai_khoan', 'Tên chủ tài khoản', 'VIẾT HOA KHÔNG DẤU')}</div></section>
+      <div><button class="btn-primary btn-lg" id="w-save">Lưu thiết lập</button></div>
+      <section class="card" id="export"></section>
+    </div>
+    <aside class="side stack">
+      <section class="card"><h2>Bản sao toàn bộ dữ liệu</h2>
+        <p class="small" style="margin-top:0">Tải về một file <code>.db</code> chứa toàn bộ dữ liệu đang xem (kể cả thao tác chờ máy quầy nhận). Dùng để lưu trữ riêng; khôi phục vào app máy quầy bằng Google Drive.</p>
+        <button id="w-db">${icon('download')}Tải file dữ liệu</button></section>
+      <section class="card"><h2>Chỉ làm được ở máy quầy</h2>
+        <ul class="small" style="margin:0;padding-left:18px;line-height:1.7">
+          <li>Nhập dữ liệu từ KiotViet</li><li>Kết nối, đồng bộ, khôi phục Google Drive của máy quầy</li>
+          <li>Sao lưu vào ổ USB / thư mục khác</li><li>Đổi mã PIN nhân viên</li></ul></section>
+    </aside></div>`;
+  renderExport(view.querySelector('#export'));
+  view.querySelector('#w-reload').onclick = () => load();
+  view.querySelector('#w-out').onclick = () => signOut();
+  view.querySelector('#w-switch').onclick = () => {
+    signOut();
+    signIn(true).then(load).catch((e) => renderLogin(e.message));
+  };
+  view.querySelector('#w-save').onclick = async () => {
+    const body = {};
+    view.querySelectorAll('[data-k]').forEach((el) => { body[el.dataset.k] = el.value; });
+    try {
+      await router('/api/settings', body);
+      await reloadData();
+      const name = state.data.settings.ten_spa || 'Spa của bạn';
+      document.querySelector('.brand-name').textContent = name;
+      document.querySelector('.brand-logo').textContent = name.trim()[0].toUpperCase();
+    } catch (e) { toast(e.message, 'error'); }
+  };
+  view.querySelector('#w-db').onclick = () => {
+    const copy = new web.SQL.Database(web.db.export());
+    try {
+      copy.run("DELETE FROM cai_dat WHERE khoa LIKE 'gd\\_%' ESCAPE '\\'"); // bỏ khoá bí mật Google của máy quầy
+      const blob = new Blob([copy.export()], { type: 'application/octet-stream' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = `spa-${new Date().toISOString().slice(0, 10)}.db`;
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    } finally { copy.close(); }
+  };
+}
+
 // ---------- Menu và điều hướng ----------
 const MENU = [
   ['ban-hang', 'Bán hàng', 'cart', renderPos],
@@ -334,6 +406,7 @@ const MENU = [
   ['so-quy', 'Sổ quỹ thu – chi', 'wallet', renderCashbook],
   ['bao-cao', 'Tổng quan & báo cáo', 'chart', renderReports],
   ['nhan-vien', 'Nhân viên & hoa hồng', 'staff', renderStaff],
+  ['thiet-lap', 'Thiết lập', 'gear', renderWebSettings],
 ];
 
 function shell() {
@@ -346,11 +419,7 @@ function shell() {
       <div class="sidebar-foot"><button class="btn-sm" id="out" style="width:100%">${icon('logout', 16)}Đăng xuất</button></div>
     </aside>
     <main class="content"><div class="web-bar" id="bar"></div><div id="view"></div></main></div>`;
-  app.querySelector('#out').onclick = () => {
-    if (web.token && window.google) google.accounts.oauth2.revoke(web.token, () => {});
-    web.token = ''; web.exp = 0; sessionStorage.removeItem('spa_web_token'); state.transport = null;
-    renderLogin();
-  };
+  app.querySelector('#out').onclick = () => signOut();
   updateBar();
 }
 

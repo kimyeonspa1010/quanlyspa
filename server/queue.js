@@ -11,6 +11,7 @@ const ALLOWED = [
   /^\/api\/invoices$/, /^\/api\/invoices\/[^/]+\/cancel$/,
   /^\/api\/cards\/[^/]+\/refund$/,
   /^\/api\/items$/, /^\/api\/cashbook$/, /^\/api\/staff$/, /^\/api\/commission-rules$/,
+  /^\/api\/settings$/,
 ];
 
 class QueueError extends Error {}
@@ -41,6 +42,7 @@ function makeApplier(compiledRoutes) {
       const path = String(op.path).split('/').map((seg) => String(resolveTmp(decodeURIComponent(seg)))).join('/');
       const body = resolveTmp(op.body || {});
       if (path === '/api/staff') delete body.ma_pin; // không đổi mã PIN từ xa
+      if (path === '/api/settings') delete body.thu_muc_sao_luu; // thư mục sao lưu chỉ đặt ở quầy
       const route = compiledRoutes.find((r) => r.method === 'POST' && r.re.test(path));
       if (!route) throw new QueueError('Không có chức năng ' + path);
       const m = path.match(route.re);

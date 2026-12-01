@@ -223,3 +223,42 @@ tr.click:hover td { background: #F7FAF9; }
   .cart-line .name { flex: 1 1 100%; }
   .pos-right .cart-line select { min-width: 0; flex: 1; }
 }
+
+/* ---------- Chọn kỳ báo cáo (ô bật ra giống KiotViet) ---------- */
+.period { position: relative; }
+.period-btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: 1px solid var(--line); background: #fff; border-radius: 10px; font-weight: 600; color: var(--text); }
+.period-btn:hover { border-color: var(--primary); }
+.period-pop { position: absolute; z-index: 40; top: calc(100% + 6px); right: 0; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgba(16, 24, 40, .16); padding: 14px; width: max-content; max-width: min(640px, calc(100vw - 24px)); }
+.page-head .period-pop { right: 0; }
+.pp-grid { display: grid; grid-template-columns: repeat(5, auto); gap: 4px 10px; }
+.pp-col { display: flex; flex-direction: column; gap: 6px; }
+.pp-head { font-size: 12.5px; font-weight: 700; color: var(--muted); padding: 0 4px 2px; }
+.pp-opt { height: 34px; padding: 0 14px; border: 1px solid var(--line); background: #fff; border-radius: 99px; font-weight: 500; color: var(--text); white-space: nowrap; }
+.pp-opt:hover { border-color: var(--primary); color: var(--primary-dark); }
+.pp-opt.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.pp-foot { display: flex; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+@media (max-width: 640px) {
+  .pp-grid { grid-template-columns: repeat(2, auto); }
+  .pp-col { flex-direction: row; flex-wrap: wrap; grid-column: 1 / -1; align-items: center; }
+  .pp-head { width: 78px; }
+  .period-pop { left: 0; right: auto; }
+}
+
+/* ---------- Phân tích ---------- */
+.subtabs { display: inline-flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 16px; width: 100%; overflow-x: auto; }
+.subtabs button { padding: 10px 14px; height: auto; border: 0; border-radius: 0; background: none; font-weight: 600; color: var(--muted); border-bottom: 2.5px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+.subtabs button.active { color: var(--primary-dark); border-bottom-color: var(--primary); }
+.kpi .cmp { font-size: 12.5px; font-weight: 700; margin-left: 6px; }
+.kpi .cmp.up { color: var(--ok); } .kpi .cmp.down { color: var(--danger); }
+.kpi .spark { display: block; width: 100%; height: 34px; margin-top: 6px; }
+.kpi .meta { display: flex; gap: 2px 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+.kpi .meta b { color: var(--primary-dark); }
+.chart.tall { height: 300px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+.legend-table { display: grid; grid-template-columns: auto 1fr auto auto; gap: 6px 14px; align-items: center; font-size: 14px; margin-top: 10px; }
+.legend-table i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.legend-table .num { font-variant-numeric: tabular-nums; font-weight: 700; text-align: right; }
+.export-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.export-grid button { white-space: normal; min-width: 0; overflow: hidden; justify-content: flex-start; text-align: left; height: auto; padding: 10px 12px; display: flex; gap: 10px; align-items: flex-start; }
+.export-grid button small { display: block; color: var(--muted); font-weight: 400; margin-top: 2px; }
+.export-grid button svg { flex-shrink: 0; margin-top: 2px; }

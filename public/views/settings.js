@@ -1,7 +1,7 @@
 // Thiết lập: thông tin spa, tài khoản ngân hàng (mã QR), sao lưu, nhập dữ liệu KiotViet
-import { api, state, esc, fmtDate, toast, reloadData, confirmBox, openModal, logout } from '../core.js';
+import { api, state, esc, fmtDate, toast, reloadData, confirmBox, openModal, logout, BANKS } from '../core.js';
+import { renderExport } from './export.js';
 
-const BANKS = [['TCB', 'Techcombank'], ['VCB', 'Vietcombank'], ['ICB', 'VietinBank'], ['BIDV', 'BIDV'], ['VBA', 'Agribank'], ['MB', 'MB Bank'], ['ACB', 'ACB'], ['VPB', 'VPBank'], ['TPB', 'TPBank'], ['STB', 'Sacombank'], ['VIB', 'VIB'], ['SHB', 'SHB'], ['MSB', 'MSB'], ['OCB', 'OCB'], ['HDB', 'HDBank']];
 
 export async function renderSettings(view) {
   const s = state.data.settings;
@@ -20,6 +20,7 @@ export async function renderSettings(view) {
         ${f('thu_muc_sao_luu', 'Thư mục sao lưu thêm', 'Ví dụ: E:\\SaoLuuSpa')}
         <div class="row" style="margin-top:10px"><button id="bk">Sao lưu ngay</button><span class="small muted">Lần gần nhất: ${s.sao_luu_cuoi ? fmtDate(s.sao_luu_cuoi, true) : 'chưa có'}</span></div></section>
       <div><button class="btn-primary btn-lg" id="save">Lưu thiết lập</button></div>
+      <section class="card" id="export"></section>
     </div>
     <aside class="side stack">
       <section class="card"><h2>Nhập dữ liệu từ KiotViet</h2>
@@ -33,6 +34,7 @@ export async function renderSettings(view) {
         <button class="btn-danger" id="shutdown">Tắt app</button></section>
     </aside></div>`;
   renderGoogle(view.querySelector('#gdrive'));
+  renderExport(view.querySelector('#export'));
   view.querySelector('#shutdown').onclick = async () => {
     if (!(await confirmBox('Tắt app', 'Tắt app trên máy chính? Muốn dùng lại thì mở biểu tượng Quản lý Spa.', 'Tắt app'))) return;
     try { await api('/api/shutdown', {}); } catch {}

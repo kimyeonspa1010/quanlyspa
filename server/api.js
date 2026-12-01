@@ -53,6 +53,8 @@ const report = (req) => Q.report(req.query);
 const staffReport = (req) => Q.staffReport(req.query);
 const staffDetail = (req, _u, p) => Q.staffDetail(p.id, req.query);
 const getRules = () => Q.getRules();
+const analytics = (req) => Q.analytics(req.query);
+const exportRows = (req) => Q.exportRows(req.query);
 
 // ---------- Thiết lập, nhập dữ liệu, sao lưu ----------
 const SETTING_KEYS = ['ten_spa', 'dia_chi', 'sdt', 'loi_cam_on', 'ngan_hang', 'so_tai_khoan', 'chu_tai_khoan', 'thu_muc_sao_luu'];
@@ -111,6 +113,8 @@ const routes = [
   ['GET', '/api/cashbook', cashbook, 'all'],
   ['POST', '/api/cashbook', addVoucher, 'all'],
   ['GET', '/api/report', report, 'chu'],
+  ['GET', '/api/analytics', analytics, 'chu'],
+  ['GET', '/api/export', exportRows, 'chu'],
   ['POST', '/api/staff', saveStaff, 'chu'],
   ['GET', '/api/staff-report', staffReport, 'chu'],
   ['GET', '/api/staff/:id/detail', staffDetail, 'chu'],

@@ -37,30 +37,88 @@ export const today = () => isoDate(new Date());
 export const rangeLabel = (r) => (r.all ? 'Tất cả thời gian' : `${fmtDate(r.from)} – ${fmtDate(r.to)}`);
 export function isoDate(d) { const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }
 export const LOAI = { dich_vu: 'Dịch vụ', hang_hoa: 'Mỹ phẩm / hàng hoá', goi: 'Gói liệu trình', the_tk: 'Thẻ tài khoản' };
+export const BANKS = [['TCB', 'Techcombank'], ['VCB', 'Vietcombank'], ['ICB', 'VietinBank'], ['BIDV', 'BIDV'], ['VBA', 'Agribank'], ['MB', 'MB Bank'], ['ACB', 'ACB'], ['VPB', 'VPBank'], ['TPB', 'TPBank'], ['STB', 'Sacombank'], ['VIB', 'VIB'], ['SHB', 'SHB'], ['MSB', 'MSB'], ['OCB', 'OCB'], ['HDB', 'HDBank']];
 export const VAI_TRO = { chu: 'Chủ spa', thu_ngan: 'Thu ngân / lễ tân', ktv: 'Kỹ thuật viên' };
 
-// Chọn kỳ báo cáo: Hôm nay / Tuần / Tháng / Quý / Năm / Tuỳ chọn
-export function periodRange(kind, custom = {}) {
-  const d = new Date();
-  let from, to = new Date(d), group = 'day';
-  if (kind === 'day') { from = new Date(d); group = 'day'; }
-  else if (kind === 'week') { from = new Date(d); from.setDate(d.getDate() - ((d.getDay() + 6) % 7)); to = new Date(from); to.setDate(from.getDate() + 6); }
-  else if (kind === 'month') { from = new Date(d.getFullYear(), d.getMonth(), 1); to = new Date(d.getFullYear(), d.getMonth() + 1, 0); }
-  else if (kind === 'quarter') { const q = Math.floor(d.getMonth() / 3); from = new Date(d.getFullYear(), q * 3, 1); to = new Date(d.getFullYear(), q * 3 + 3, 0); group = 'month'; }
-  else if (kind === 'all') { return { from: '2000-01-01', to: '2099-12-31', group: 'month', all: true }; }
-  else if (kind === 'year') { from = new Date(d.getFullYear(), 0, 1); to = new Date(d.getFullYear(), 11, 31); group = 'month'; }
-  else { return { from: custom.from || today(), to: custom.to || today(), group: custom.group || 'day' }; }
-  return { from: isoDate(from), to: isoDate(to), group };
+// Chọn kỳ báo cáo: ngày / tuần / tháng / quý / năm (kỳ này và kỳ trước), tất cả thời gian, tuỳ chọn
+function unitRange(unit, d) {
+  const y = d.getFullYear(), m = d.getMonth();
+  if (unit === 'day') return [new Date(d), new Date(d)];
+  if (unit === 'week') { const f = new Date(d); f.setDate(d.getDate() - ((d.getDay() + 6) % 7)); const t = new Date(f); t.setDate(f.getDate() + 6); return [f, t]; }
+  if (unit === 'month') return [new Date(y, m, 1), new Date(y, m + 1, 0)];
+  if (unit === 'quarter') { const q = Math.floor(m / 3); return [new Date(y, q * 3, 1), new Date(y, q * 3 + 3, 0)]; }
+  return [new Date(y, 0, 1), new Date(y, 11, 31)];
 }
-export const PERIODS = [['day', 'Hôm nay'], ['week', 'Tuần này'], ['month', 'Tháng này'], ['quarter', 'Quý này'], ['year', 'Năm nay'], ['all', 'Tất cả thời gian'], ['custom', 'Tuỳ chọn']];
+// Lùi một kỳ: hôm qua, tuần trước, tháng trước…
+function shiftBack(unit, d, n = 1) {
+  const r = new Date(d);
+  if (unit === 'day') r.setDate(r.getDate() - n);
+  else if (unit === 'week') r.setDate(r.getDate() - 7 * n);
+  else if (unit === 'month') r.setMonth(r.getMonth() - n, 1);
+  else if (unit === 'quarter') r.setMonth(r.getMonth() - 3 * n, 1);
+  else r.setFullYear(r.getFullYear() - n, 0, 1);
+  return r;
+}
+const KIND = { day: ['day', 0], yesterday: ['day', 1], week: ['week', 0], lastweek: ['week', 1], month: ['month', 0], lastmonth: ['month', 1],
+  quarter: ['quarter', 0], lastquarter: ['quarter', 1], year: ['year', 0], lastyear: ['year', 1] };
+const GROUP = { day: 'day', week: 'day', month: 'day', quarter: 'month', year: 'month' };
+const DAY = 864e5;
+const parseD = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+export function periodRange(kind, custom = {}) {
+  if (kind === 'all') return { from: '2000-01-01', to: '2099-12-31', group: 'month', all: true };
+  if (KIND[kind]) {
+    const [unit, back] = KIND[kind];
+    const base = back ? shiftBack(unit, new Date(), back) : new Date();
+    const [f, t] = unitRange(unit, base);
+    // Kỳ trước để so sánh. Kỳ đang chạy dở (vd. tháng này tới hôm nay) thì so với cùng số ngày của kỳ trước.
+    const pb = shiftBack(unit, base);
+    const [pf, ptFull] = unitRange(unit, pb);
+    const now0 = new Date(); now0.setHours(0, 0, 0, 0);
+    let pt = ptFull;
+    if (t > now0 && f <= now0) { const elapsed = Math.round((now0 - f) / DAY); const cap = new Date(pf); cap.setDate(pf.getDate() + elapsed); if (cap < ptFull) pt = cap; }
+    return { from: isoDate(f), to: isoDate(t), group: GROUP[unit], unit, prev: { from: isoDate(pf), to: isoDate(pt) } };
+  }
+  const from = custom.from || today(), to = custom.to || today();
+  const len = Math.round((parseD(to) - parseD(from)) / DAY) + 1;
+  const pt = new Date(parseD(from).getTime() - DAY), pf = new Date(pt.getTime() - (len - 1) * DAY);
+  return { from, to, group: custom.group || 'day', prev: { from: isoDate(pf), to: isoDate(pt) } };
+}
+export const PERIOD_GRID = [
+  ['Theo ngày', [['day', 'Hôm nay'], ['yesterday', 'Hôm qua']]],
+  ['Theo tuần', [['week', 'Tuần này'], ['lastweek', 'Tuần trước']]],
+  ['Theo tháng', [['month', 'Tháng này'], ['lastmonth', 'Tháng trước']]],
+  ['Theo quý', [['quarter', 'Quý này'], ['lastquarter', 'Quý trước']]],
+  ['Theo năm', [['year', 'Năm nay'], ['lastyear', 'Năm trước']]],
+];
+export const PERIODS = [...PERIOD_GRID.flatMap(([, x]) => x), ['all', 'Tất cả thời gian'], ['custom', 'Tuỳ chọn']];
+export const periodName = (k) => (PERIODS.find(([x]) => x === k) || [, 'Tuỳ chọn'])[1];
 export function periodPicker(cur, custom = {}) {
-  return `<div class="row"><div class="seg" data-period>${PERIODS.map(([k, l]) => `<button data-p="${k}" class="${k === cur ? 'active' : ''}">${l}</button>`).join('')}</div>
+  const btn = (k, l) => `<button type="button" data-p="${k}" class="pp-opt ${k === cur ? 'active' : ''}">${l}</button>`;
+  return `<div class="row period-row"><div class="period" data-period>
+      <button type="button" class="period-btn" data-toggle aria-haspopup="true" aria-expanded="false">${icon('calendar', 16)}<span>${periodName(cur)}</span>${icon('down', 14)}</button>
+      <div class="period-pop" hidden>
+        <div class="pp-grid">${PERIOD_GRID.map(([h, opts]) => `<div class="pp-col"><div class="pp-head">${h}</div>${opts.map(([k, l]) => btn(k, l)).join('')}</div>`).join('')}</div>
+        <div class="pp-foot">${btn('all', 'Tất cả thời gian')}${btn('custom', 'Tuỳ chọn ngày…')}</div>
+      </div></div>
     ${cur === 'custom' ? `<input type="date" data-from value="${custom.from || today()}"> – <input type="date" data-to value="${custom.to || today()}">
       <select data-group><option value="day">Theo ngày</option><option value="week">Theo tuần</option><option value="month">Theo tháng</option><option value="quarter">Theo quý</option><option value="year">Theo năm</option></select>
       <button class="btn-sm" data-apply>Xem</button>` : ''}</div>`;
 }
 export function bindPeriod(root, st, rerender) {
-  root.querySelectorAll('[data-period] button').forEach((b) => b.onclick = () => { st.period = b.dataset.p; rerender(); });
+  const box = root.querySelector('[data-period]');
+  if (box) {
+    const pop = box.querySelector('.period-pop'), tg = box.querySelector('[data-toggle]');
+    const close = () => { pop.hidden = true; tg.setAttribute('aria-expanded', 'false'); document.removeEventListener('mousedown', outside); document.removeEventListener('keydown', esc_); };
+    const outside = (e) => { if (!box.contains(e.target)) close(); };
+    const esc_ = (e) => { if (e.key === 'Escape') { close(); tg.focus(); } };
+    tg.onclick = () => {
+      if (!pop.hidden) return close();
+      pop.hidden = false; tg.setAttribute('aria-expanded', 'true');
+      document.addEventListener('mousedown', outside); document.addEventListener('keydown', esc_);
+      (pop.querySelector('.active') || pop.querySelector('button')).focus();
+    };
+    box.querySelectorAll('[data-p]').forEach((b) => b.onclick = () => { close(); st.period = b.dataset.p; rerender(); });
+  }
   const ap = root.querySelector('[data-apply]');
   if (ap) {
     const g = root.querySelector('[data-group]'); g.value = st.custom.group || 'day';
@@ -120,6 +178,10 @@ const ICONS = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   print: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
   logout: '<path d="M15 4h4v16h-4M10 16l-4-4 4-4M6 12h10"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  down: '<path d="M6 9l6 6 6-6"/>',
+  download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  google: '<circle cx="12" cy="12" r="8.5"/><path d="M12 12h8"/>',
 };
 export const icon = (n, s = 18) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICONS[n] || ''}</svg>`;
 export function logout() {

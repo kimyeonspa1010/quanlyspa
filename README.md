@@ -40,7 +40,10 @@ Sau khi nhập: vào **Dịch vụ & hàng hoá → Mỹ phẩm → Kiểm kho /
 | Khách hàng | Hồ sơ, hồ sơ da, dị ứng, thẻ liệu trình (đã dùng / còn lại), lịch sử, công nợ và thu nợ, **hoàn thẻ** (tự tạo phiếu chi) và **huỷ thẻ** (chỉ chủ spa, bắt buộc ghi lý do) |
 | Dịch vụ & hàng hoá | Dịch vụ, gói liệu trình (khai báo dịch vụ và số buổi trong gói), mỹ phẩm, kiểm kho, giá vốn |
 | Sổ quỹ | Phiếu thu, phiếu chi theo loại, tồn quỹ theo tiền mặt / ngân hàng |
-| Tổng quan & báo cáo | Doanh thu, thu – chi, lãi gộp, khách mới theo ngày / tuần / tháng / quý / năm; dịch vụ bán chạy; tiền khách trả trước chưa dùng; công nợ |
+| Tổng quan & báo cáo | Doanh thu, thu – chi, lãi gộp, khách mới theo hôm nay / hôm qua, tuần / tháng / quý / năm này hoặc trước, tất cả thời gian, tuỳ chọn; dịch vụ bán chạy; tiền khách trả trước chưa dùng; công nợ |
+| Phân tích doanh thu | Doanh thu thuần, giá vốn, số hoá đơn, lợi nhuận gộp so với kỳ trước; theo hình thức thanh toán, loại, thứ trong tuần, giờ trong ngày |
+| Phân tích khách hàng | Khách giao dịch, khách mới / quay lại, tỷ lệ rời bỏ, thời gian quay lại trung bình, giá trị trung bình mỗi khách, khách chi tiêu nhiều nhất |
+| Xuất dữ liệu | Thiết lập → Xuất ra Excel: hoá đơn, sổ quỹ, hoa hồng (theo kỳ), khách hàng, thẻ liệu trình, hàng hoá |
 | Nhân viên & hoa hồng | Mức hoa hồng do chủ spa tự đặt (% hoặc số tiền, cho người làm / người tư vấn, theo loại / nhóm / từng dịch vụ); báo cáo doanh số, hoa hồng, tip từng người |
 | Thiết lập | Thông tin in bill, tài khoản ngân hàng cho mã QR, sao lưu, nhập dữ liệu KiotViet |
 
@@ -102,4 +105,4 @@ spa-app/
 
 ## 8. Chưa làm trong bản này
 
-Hoá đơn điện tử, lịch hẹn, khuyến mãi tặng buổi, nhắc khách quay lại, điểm tích luỹ, voucher, xem báo cáo trực tiếp trên điện thoại khi ở ngoài spa (Google Drive hiện dùng để sao lưu và chuyển dữ liệu, chưa phải bản chạy trên mạng).
+Hoá đơn điện tử, lịch hẹn, khuyến mãi tặng buổi, nhắc khách quay lại, điểm tích luỹ, voucher.

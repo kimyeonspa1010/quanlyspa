@@ -255,5 +255,12 @@
   }
 
 
-  return { saveCustomer, payDebt, createInvoice, cancelInvoice, refundCard, saveItem, addVoucher, saveStaff, saveRules };
+  // Thông tin spa và tài khoản ngân hàng (dùng cho bản web; máy quầy có thêm thư mục sao lưu)
+  const SHOP_KEYS = ['ten_spa', 'dia_chi', 'sdt', 'loi_cam_on', 'ngan_hang', 'so_tai_khoan', 'chu_tai_khoan'];
+  function saveSettings(_r, _u, _p, b) {
+    for (const k of SHOP_KEYS) if (k in b) run('INSERT INTO cai_dat (khoa, gia_tri) VALUES (?,?) ON CONFLICT(khoa) DO UPDATE SET gia_tri=excluded.gia_tri', k, String(b[k] ?? '').trim());
+    return Q.bootstrap().settings;
+  }
+
+  return { saveCustomer, payDebt, createInvoice, cancelInvoice, refundCard, saveItem, addVoucher, saveStaff, saveRules, saveSettings, SHOP_KEYS };
 });

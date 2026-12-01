@@ -141,5 +141,112 @@
   }
   function getRules() { return q('SELECT * FROM bang_hoa_hong ORDER BY pham_vi, vai_tro'); }
 
-  return { bootstrap, listItems, listCustomers, getCustomer, getInvoice, listInvoices, cashbook, report, staffReport, staffDetail, getRules };
+  // ---------- Phân tích doanh thu và khách hàng, so với kỳ trước ----------
+  // p: from, to (kỳ đang xem), pfrom, pto (kỳ trước để so sánh, có thể trống), group (cách gộp biểu đồ)
+  const HD = "trang_thai='hoan_thanh' AND substr(thoi_gian,1,10) BETWEEN ? AND ?";
+  function revTotals(f, t) {
+    const r = one(`SELECT COALESCE(SUM(khach_can_tra),0) dt, COUNT(*) n, COUNT(DISTINCT khach_id) kh, COALESCE(SUM(CASE WHEN khach_id IS NULL THEN 1 END),0) le,
+        COALESCE(SUM(tien_mat),0) tm, COALESCE(SUM(chuyen_khoan),0) ck, COALESCE(SUM(the),0) pos, COALESCE(SUM(con_no),0) no
+      FROM hoa_don WHERE ${HD}`, f, t);
+    r.gv = one(`SELECT COALESCE(SUM(c.so_luong*h.gia_von),0) s FROM chi_tiet_hoa_don c JOIN hoa_don d ON d.id=c.hoa_don_id JOIN hang_hoa h ON h.id=c.hang_hoa_id
+      WHERE d.trang_thai='hoan_thanh' AND substr(d.thoi_gian,1,10) BETWEEN ? AND ? AND h.loai='hang_hoa'`, f, t).s;
+    r.ln = r.dt - r.gv;
+    return r;
+  }
+  // Khách ghé lần đầu tiên trong kỳ (tính trên toàn bộ lịch sử)
+  const FIRST = "SELECT khach_id, MIN(substr(thoi_gian,1,10)) f FROM hoa_don WHERE trang_thai='hoan_thanh' AND khach_id IS NOT NULL GROUP BY khach_id";
+  function cusTotals(f, t) {
+    const r = one(`SELECT COUNT(DISTINCT khach_id) kh FROM hoa_don WHERE ${HD} AND khach_id IS NOT NULL`, f, t);
+    r.moi = one(`SELECT COUNT(*) n FROM (${FIRST}) WHERE f BETWEEN ? AND ?`, f, t).n;
+    r.cu = r.kh - r.moi;
+    r.dt = one(`SELECT COALESCE(SUM(khach_can_tra),0) s FROM hoa_don WHERE ${HD}`, f, t).s;
+    r.dt_moi = one(`SELECT COALESCE(SUM(h.khach_can_tra),0) s FROM hoa_don h JOIN (${FIRST}) x ON x.khach_id=h.khach_id
+      WHERE h.trang_thai='hoan_thanh' AND substr(h.thoi_gian,1,10) BETWEEN ? AND ? AND x.f BETWEEN ? AND ?`, f, t, f, t).s;
+    // Số ngày trung bình giữa hai lần ghé liên tiếp của cùng một khách (lần ghé nằm trong kỳ)
+    r.quay_lai = one(`SELECT AVG(gap) g FROM (SELECT d, julianday(d) - julianday(LAG(d) OVER (PARTITION BY khach_id ORDER BY d)) gap
+      FROM (SELECT DISTINCT khach_id, substr(thoi_gian,1,10) d FROM hoa_don WHERE trang_thai='hoan_thanh' AND khach_id IS NOT NULL))
+      WHERE gap IS NOT NULL AND d BETWEEN ? AND ?`, f, t).g;
+    return r;
+  }
+  function analytics(p) {
+    const from = p.get('from'), to = p.get('to'), pf = p.get('pfrom'), pt = p.get('pto');
+    const g = BUCKET[p.get('group')] || BUCKET.day;
+    const b = (col) => g.replaceAll('X', col);
+    const hasPrev = !!(pf && pt);
+
+    // Doanh thu
+    const cur = revTotals(from, to), prev = hasPrev ? revTotals(pf, pt) : null;
+    const sales = q(`SELECT ${b('thoi_gian')} k, SUM(khach_can_tra) dt, COUNT(*) n FROM hoa_don WHERE ${HD} GROUP BY k ORDER BY k`, from, to);
+    const cogs = q(`SELECT ${b('d.thoi_gian')} k, SUM(c.so_luong*h.gia_von) gv FROM chi_tiet_hoa_don c JOIN hoa_don d ON d.id=c.hoa_don_id JOIN hang_hoa h ON h.id=c.hang_hoa_id
+      WHERE d.trang_thai='hoan_thanh' AND substr(d.thoi_gian,1,10) BETWEEN ? AND ? AND h.loai='hang_hoa' GROUP BY k`, from, to);
+    const series = sales.map((s) => { const gv = (cogs.find((c) => c.k === s.k) || {}).gv || 0; return { k: s.k, dt: s.dt, n: s.n, gv, ln: s.dt - gv }; });
+    const daily = q(`SELECT substr(thoi_gian,1,10) k, SUM(khach_can_tra) dt, COUNT(*) n, COUNT(DISTINCT khach_id) kh FROM hoa_don WHERE ${HD} GROUP BY k ORDER BY k`, from, to);
+    const byType = q(`SELECT COALESCE(h.loai,'khac') loai, SUM(c.thanh_tien) tt, SUM(c.so_luong) sl FROM chi_tiet_hoa_don c JOIN hoa_don d ON d.id=c.hoa_don_id
+      LEFT JOIN hang_hoa h ON h.id=c.hang_hoa_id WHERE d.trang_thai='hoan_thanh' AND substr(d.thoi_gian,1,10) BETWEEN ? AND ? GROUP BY 1 ORDER BY tt DESC`, from, to);
+    const byWeekday = q(`SELECT CAST(strftime('%w', thoi_gian) AS INTEGER) w, SUM(khach_can_tra) dt, COUNT(*) n FROM hoa_don WHERE ${HD} GROUP BY w`, from, to);
+    const byHour = q(`SELECT CAST(substr(thoi_gian,12,2) AS INTEGER) h, SUM(khach_can_tra) dt, COUNT(*) n FROM hoa_don WHERE ${HD} AND length(thoi_gian)>=13 GROUP BY h ORDER BY h`, from, to);
+    const top = q(`SELECT c.ten, h.loai, SUM(c.so_luong) sl, SUM(c.thanh_tien) tt FROM chi_tiet_hoa_don c JOIN hoa_don d ON d.id=c.hoa_don_id
+      LEFT JOIN hang_hoa h ON h.id=c.hang_hoa_id WHERE d.trang_thai='hoan_thanh' AND substr(d.thoi_gian,1,10) BETWEEN ? AND ? AND c.the_id IS NULL AND c.thanh_tien>0
+      GROUP BY c.hang_hoa_id ORDER BY tt DESC LIMIT 10`, from, to);
+
+    // Khách hàng
+    const ccur = cusTotals(from, to), cprev = hasPrev ? cusTotals(pf, pt) : null;
+    if (hasPrev) {
+      // Khách có giao dịch kỳ trước nhưng kỳ này chưa quay lại
+      const lost = one(`SELECT COUNT(*) n FROM (SELECT DISTINCT khach_id FROM hoa_don WHERE ${HD} AND khach_id IS NOT NULL)
+        WHERE khach_id NOT IN (SELECT khach_id FROM hoa_don WHERE ${HD} AND khach_id IS NOT NULL)`, pf, pt, from, to).n;
+      ccur.roi_bo = cprev.kh ? lost / cprev.kh : null;
+      ccur.roi_bo_n = lost;
+    }
+    // Gộp theo khách trong từng kỳ: một khách ghé nhiều ngày trong cùng kỳ chỉ đếm một lần
+    const cusSeries2 = q(`SELECT k, COUNT(*) kh, SUM(CASE WHEN f BETWEEN ? AND ? AND ${b('f')}=k THEN 1 ELSE 0 END) moi FROM (
+        SELECT DISTINCT ${b('h.thoi_gian')} k, h.khach_id, x.f FROM hoa_don h JOIN (${FIRST}) x ON x.khach_id=h.khach_id
+        WHERE h.trang_thai='hoan_thanh' AND substr(h.thoi_gian,1,10) BETWEEN ? AND ?) GROUP BY k ORDER BY k`, from, to, from, to);
+    const topCus = q(`SELECT k.id, k.ten, k.sdt, COUNT(*) n, SUM(h.khach_can_tra) dt, MAX(h.thoi_gian) cuoi FROM hoa_don h JOIN khach_hang k ON k.id=h.khach_id
+      WHERE h.trang_thai='hoan_thanh' AND substr(h.thoi_gian,1,10) BETWEEN ? AND ? GROUP BY k.id ORDER BY dt DESC LIMIT 10`, from, to);
+    // Số lần ghé của khách trong kỳ: 1 lần, 2 lần, 3 lần trở lên
+    const freq = q(`SELECT CASE WHEN n>=3 THEN 3 ELSE n END lan, COUNT(*) kh FROM (SELECT khach_id, COUNT(DISTINCT substr(thoi_gian,1,10)) n FROM hoa_don
+      WHERE ${HD} AND khach_id IS NOT NULL GROUP BY khach_id) GROUP BY lan ORDER BY lan`, from, to);
+    const source = q(`SELECT COALESCE(NULLIF(TRIM(k.nguon),''),'Chưa ghi') nguon, COUNT(*) kh FROM (${FIRST}) x JOIN khach_hang k ON k.id=x.khach_id
+      WHERE x.f BETWEEN ? AND ? GROUP BY 1 ORDER BY kh DESC LIMIT 8`, from, to);
+
+    return { rev: { cur, prev, series, daily, byType, byWeekday, byHour, top }, cus: { cur: ccur, prev: cprev, series: cusSeries2, top: topCus, freq, source } };
+  }
+
+  // ---------- Xuất dữ liệu ra Excel: trả về tên trang, cột và các dòng ----------
+  const EXPORTS = {
+    'khach-hang': () => ({ name: 'Khách hàng', cols: ['Mã', 'Tên khách', 'Số điện thoại', 'Ngày sinh', 'Giới tính', 'Địa chỉ', 'Nguồn', 'Ghi chú', 'Số lần ghé', 'Tổng chi tiêu', 'Lần ghé cuối', 'Buổi thẻ còn lại', 'Công nợ'],
+      rows: q(`SELECT k.ma, k.ten, k.sdt, k.ngay_sinh, k.gioi_tinh, k.dia_chi, k.nguon, k.ghi_chu,
+          (SELECT COUNT(*) FROM hoa_don h WHERE h.khach_id=k.id AND h.trang_thai='hoan_thanh') n,
+          (SELECT COALESCE(SUM(khach_can_tra),0) FROM hoa_don h WHERE h.khach_id=k.id AND h.trang_thai='hoan_thanh') s,
+          (SELECT MAX(thoi_gian) FROM hoa_don h WHERE h.khach_id=k.id AND h.trang_thai='hoan_thanh') c,
+          (SELECT COALESCE(SUM(tong_buoi-da_dung-da_hoan),0) FROM the_lieu_trinh t WHERE t.khach_id=k.id AND t.trang_thai='dang_dung') b, k.cong_no
+        FROM khach_hang k ORDER BY k.ma`).map(Object.values) }),
+    'hoa-don': (f, t) => ({ name: 'Chi tiết hoá đơn', cols: ['Mã hoá đơn', 'Thời gian', 'Khách', 'Số điện thoại', 'Dịch vụ / hàng', 'Số lượng', 'Đơn giá', 'Giảm giá dòng', 'Thành tiền', 'Trừ thẻ', 'Khách cần trả (cả hoá đơn)', 'Tiền mặt', 'Chuyển khoản', 'POS / thẻ', 'Còn nợ', 'Trạng thái'],
+      rows: q(`SELECT h.ma, h.thoi_gian, COALESCE(k.ten,'Khách lẻ') AS khach, k.sdt, c.ten AS dv, c.so_luong, c.don_gia, c.giam_gia, c.thanh_tien, CASE WHEN c.the_id IS NOT NULL THEN 'Có' ELSE '' END,
+          h.khach_can_tra, h.tien_mat, h.chuyen_khoan, h.the, h.con_no, CASE h.trang_thai WHEN 'da_huy' THEN 'Đã huỷ' ELSE 'Hoàn thành' END
+        FROM hoa_don h LEFT JOIN khach_hang k ON k.id=h.khach_id JOIN chi_tiet_hoa_don c ON c.hoa_don_id=h.id
+        WHERE substr(h.thoi_gian,1,10) BETWEEN ? AND ? ORDER BY h.thoi_gian, c.id`, f, t).map(Object.values) }),
+    'so-quy': (f, t) => ({ name: 'Sổ quỹ', cols: ['Mã phiếu', 'Thời gian', 'Loại', 'Hạng mục', 'Hình thức', 'Số tiền', 'Người nộp / nhận', 'Ghi chú'],
+      rows: q(`SELECT ma, thoi_gian, CASE loai WHEN 'thu' THEN 'Thu' ELSE 'Chi' END, danh_muc, phuong_thuc, CASE loai WHEN 'thu' THEN so_tien ELSE -so_tien END, doi_tuong, ghi_chu
+        FROM phieu_thu_chi WHERE substr(thoi_gian,1,10) BETWEEN ? AND ? ORDER BY thoi_gian`, f, t).map(Object.values) }),
+    'hang-hoa': () => ({ name: 'Dịch vụ & hàng hoá', cols: ['Mã', 'Tên', 'Loại', 'Nhóm', 'Giá bán', 'Giá vốn', 'Tồn kho', 'Đang kinh doanh'],
+      rows: q(`SELECT h.ma, h.ten, h.loai, n.ten AS nhom, h.gia_ban, h.gia_von, CASE WHEN h.loai='hang_hoa' THEN h.ton END, CASE WHEN h.dang_kd=1 THEN 'Có' ELSE 'Ngừng' END
+        FROM hang_hoa h LEFT JOIN nhom_hang n ON n.id=h.nhom_id ORDER BY h.loai, h.ten`).map((r) => { const v = Object.values(r); v[2] = ({ dich_vu: 'Dịch vụ', hang_hoa: 'Mỹ phẩm / hàng hoá', goi: 'Gói liệu trình', the_tk: 'Thẻ tài khoản' })[v[2]] || v[2]; return v; }) }),
+    'the': () => ({ name: 'Thẻ liệu trình', cols: ['Mã thẻ', 'Khách', 'Số điện thoại', 'Tên thẻ', 'Ngày bán', 'Tổng buổi', 'Đã dùng', 'Đã hoàn', 'Còn lại', 'Giá trị còn lại', 'Trạng thái'],
+      rows: q(`SELECT t.ma, k.ten AS khach, k.sdt, t.ten AS the, t.ngay_ban, t.tong_buoi, t.da_dung, t.da_hoan, t.tong_buoi-t.da_dung-t.da_hoan, t.gia_tri_con_lai,
+          CASE t.trang_thai WHEN 'dang_dung' THEN 'Đang dùng' WHEN 'het' THEN 'Hết buổi' WHEN 'da_hoan' THEN 'Đã hoàn' WHEN 'da_huy' THEN 'Đã huỷ' ELSE t.trang_thai END
+        FROM the_lieu_trinh t JOIN khach_hang k ON k.id=t.khach_id ORDER BY t.trang_thai!='dang_dung', t.ngay_ban DESC`).map(Object.values) }),
+    'hoa-hong': (f, t) => ({ name: 'Hoa hồng nhân viên', cols: ['Nhân viên', 'Thời gian', 'Mã hoá đơn', 'Khách', 'Dịch vụ / hàng', 'Vai trò', 'Doanh số', 'Hoa hồng', 'Tip'],
+      rows: q(`SELECT n.ten AS nv, d.thoi_gian, d.ma, COALESCE(k.ten,'Khách lẻ') AS khach, c.ten AS dv, CASE x.vai_tro WHEN 'lam' THEN 'Làm' ELSE 'Tư vấn' END, x.doanh_so, x.tien, x.tip
+        FROM hoa_hong x JOIN nhan_vien n ON n.id=x.nhan_vien_id JOIN chi_tiet_hoa_don c ON c.id=x.chi_tiet_id JOIN hoa_don d ON d.id=c.hoa_don_id LEFT JOIN khach_hang k ON k.id=d.khach_id
+        WHERE d.trang_thai='hoan_thanh' AND substr(d.thoi_gian,1,10) BETWEEN ? AND ? ORDER BY n.ten, d.thoi_gian`, f, t).map(Object.values) }),
+  };
+  function exportRows(p) {
+    const fn = EXPORTS[p.get('kind')];
+    if (!fn) throw notFound('Không có loại dữ liệu này');
+    return fn(p.get('from') || '0000-00-00', p.get('to') || '9999-12-31');
+  }
+
+  return { bootstrap, listItems, listCustomers, getCustomer, getInvoice, listInvoices, cashbook, report, staffReport, staffDetail, getRules, analytics, exportRows };
 });
