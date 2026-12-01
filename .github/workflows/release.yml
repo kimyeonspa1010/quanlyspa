@@ -79,7 +79,12 @@ jobs:
           codesign --force --deep --sign - "$APP" || echo "Bo qua buoc ky ad-hoc"
           ln -s /Applications stage/Applications
           mkdir -p dist
-          hdiutil create -volname "Quan Ly Spa" -srcfolder stage -ov -format UDZO "dist/QuanLySpa-macOS-${{ matrix.label }}.dmg"
+          # hdiutil đôi khi đoán thiếu dung lượng: đặt sẵn kích thước và thử lại vài lần
+          for i in 1 2 3; do
+            hdiutil create -volname "Quan Ly Spa" -srcfolder stage -fs HFS+ -size 300m -ov -format UDZO "dist/QuanLySpa-macOS-${{ matrix.label }}.dmg" && break
+            echo "Thu lai lan $i"; sleep 5
+          done
+          test -f "dist/QuanLySpa-macOS-${{ matrix.label }}.dmg"
       - uses: actions/upload-artifact@v4
         with:
           name: mac-${{ matrix.arch }}
