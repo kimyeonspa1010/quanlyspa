@@ -1,15 +1,15 @@
 // Danh sách hoá đơn, xem chi tiết, in bill, huỷ hoá đơn
-import { api, state, esc, money, vnd, fmtDate, today, icon, toast, openModal, isOwner } from '../core.js';
+import { api, state, esc, money, vnd, fmtDate, icon, toast, openModal, isOwner, periodRange, periodPicker, bindPeriod, rangeLabel } from '../core.js';
 
-const st = { from: '', to: '', q: '' };
+const st = { period: 'day', custom: {}, q: '' };
 
 export async function renderInvoices(view) {
-  if (!st.from) { st.from = today(); st.to = today(); }
   const draw = async () => {
-    const rows = await api(`/api/invoices?from=${st.from}&to=${st.to}&q=${encodeURIComponent(st.q)}`);
+    const range = periodRange(st.period, st.custom);
+    const rows = await api(`/api/invoices?from=${range.from}&to=${range.to}&q=${encodeURIComponent(st.q)}`);
     const ok = rows.filter((r) => r.trang_thai === 'hoan_thanh');
-    view.innerHTML = `<div class="page-head"><h1>Hoá đơn</h1>
-      <div class="row"><input type="date" id="f" value="${st.from}" aria-label="Từ ngày"> – <input type="date" id="t" value="${st.to}" aria-label="Đến ngày">
+    view.innerHTML = `<div class="page-head"><div><h1>Hoá đơn</h1><div class="muted">${rangeLabel(range)}</div></div>
+      <div class="row">${periodPicker(st.period, st.custom)}
       <label class="search" style="flex:0 1 280px">${icon('search')}<input id="s" placeholder="Mã HĐ, tên, SĐT khách" value="${esc(st.q)}"></label></div></div>
       <div class="kpis">
         <div class="card kpi"><div class="label">Số hoá đơn</div><div class="value">${ok.length}</div></div>
@@ -23,9 +23,9 @@ export async function renderInvoices(view) {
           <td>${esc(r.khach)} <span class="muted small">${esc(r.sdt || '')}</span></td><td class="num">${money(r.khach_can_tra)}</td>
           <td class="num ${r.con_no ? 'danger' : 'muted'}">${r.con_no ? money(r.con_no) : '–'}</td>
           <td>${r.trang_thai === 'da_huy' ? '<span class="badge danger">Đã huỷ</span>' : '<span class="badge ok">Hoàn thành</span>'}</td></tr>`).join('')
-        || '<tr><td colspan="6" class="empty">Không có hoá đơn trong khoảng này</td></tr>'}</tbody></table></div></div>`;
-    view.querySelector('#f').onchange = (e) => { st.from = e.target.value; draw(); };
-    view.querySelector('#t').onchange = (e) => { st.to = e.target.value; draw(); };
+        || '<tr><td colspan="6" class="empty">Không có hoá đơn trong khoảng này</td></tr>'}</tbody></table></div></div>
+      ${rows.length >= 5000 ? '<p class="small muted">Chỉ hiện 5.000 hoá đơn mới nhất. Chọn khoảng thời gian ngắn hơn để xem đủ.</p>' : ''}`;
+    bindPeriod(view, st, draw);
     let tm; view.querySelector('#s').oninput = (e) => { clearTimeout(tm); tm = setTimeout(() => { st.q = e.target.value; draw().then(() => { const s = view.querySelector('#s'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }); }, 300); };
     view.querySelectorAll('[data-id]').forEach((tr) => tr.onclick = () => showInvoice(Number(tr.dataset.id), draw));
   };

@@ -114,6 +114,10 @@ export function bindPeriod(root, st, rerender) {
     tg.onclick = () => {
       if (!pop.hidden) return close();
       pop.hidden = false; tg.setAttribute('aria-expanded', 'true');
+      // Đặt ô bật ra sao cho không bị khuất mép màn hình
+      pop.style.left = '0'; pop.style.right = 'auto';
+      const r = pop.getBoundingClientRect();
+      if (r.right > window.innerWidth - 8) { pop.style.left = 'auto'; pop.style.right = '0'; if (pop.getBoundingClientRect().left < 8) { pop.style.right = 'auto'; pop.style.left = (8 - box.getBoundingClientRect().left) + 'px'; } }
       document.addEventListener('mousedown', outside); document.addEventListener('keydown', esc_);
       (pop.querySelector('.active') || pop.querySelector('button')).focus();
     };

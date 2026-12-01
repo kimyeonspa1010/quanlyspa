@@ -68,7 +68,7 @@
         COALESCE(k.ten,'Khách lẻ') AS khach, k.sdt
       FROM hoa_don h LEFT JOIN khach_hang k ON k.id=h.khach_id
       WHERE substr(h.thoi_gian,1,10) BETWEEN ? AND ? AND (?='' OR h.ma LIKE ? OR k.ten LIKE ? OR k.sdt LIKE ?)
-      ORDER BY h.thoi_gian DESC LIMIT 300`, from, to, s, like, like, like);
+      ORDER BY h.thoi_gian DESC LIMIT 5000`, from, to, s, like, like, like);
   }
 
   function cashbook(p) {
@@ -78,7 +78,10 @@
     const sum = q(`SELECT loai, phuong_thuc, SUM(so_tien) s FROM phieu_thu_chi WHERE substr(thoi_gian,1,10) BETWEEN ? AND ? GROUP BY loai, phuong_thuc`, from, to);
     const all = q(`SELECT phuong_thuc, SUM(CASE loai WHEN 'thu' THEN so_tien ELSE -so_tien END) s FROM phieu_thu_chi WHERE substr(thoi_gian,1,10) <= ? GROUP BY phuong_thuc`, to);
     const categories = q('SELECT DISTINCT danh_muc FROM phieu_thu_chi ORDER BY danh_muc').map((r) => r.danh_muc);
-    return { dau_ky: before, rows, sum, ton_theo_phuong_thuc: all, categories };
+    // Quỹ đầu kỳ của từng quỹ tiền (tiền mặt, chuyển khoản…)
+    const dau_ky_pt = q(`SELECT phuong_thuc, SUM(CASE loai WHEN 'thu' THEN so_tien ELSE -so_tien END) s FROM phieu_thu_chi WHERE substr(thoi_gian,1,10) < ? GROUP BY phuong_thuc`, from);
+    const methods = q('SELECT phuong_thuc, COUNT(*) n FROM phieu_thu_chi GROUP BY phuong_thuc ORDER BY n DESC').map((r) => r.phuong_thuc);
+    return { dau_ky: before, dau_ky_pt, methods, rows, sum, ton_theo_phuong_thuc: all, categories };
   }
 
   const BUCKET = {
