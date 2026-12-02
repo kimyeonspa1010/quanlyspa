@@ -7,6 +7,7 @@ import { renderCashbook } from './views/cashbook.js';
 import { renderReports } from './views/reports.js';
 import { renderStaff } from './views/staff.js';
 import { renderSettings } from './views/settings.js';
+import { renderAppointments } from './views/appointments.js';
 import { state, api, reloadData, esc, isOwner, icon, toast, VAI_TRO, logout, hooks } from './core.js';
 
 hooks.onLogout = () => renderLogin();
@@ -44,6 +45,7 @@ function renderLogin() {
 // ---------- Menu và điều hướng ----------
 const MENU = [
   ['ban-hang', 'Bán hàng', 'cart', 'all'],
+  ['lich-hen', 'Lịch hẹn', 'calendar', 'all'],
   ['hoa-don', 'Hoá đơn', 'receipt', 'all'],
   ['khach-hang', 'Khách hàng', 'users', 'all'],
   ['hang-hoa', 'Dịch vụ & hàng hoá', 'box', 'all'],
@@ -52,7 +54,7 @@ const MENU = [
   ['nhan-vien', 'Nhân viên & hoa hồng', 'staff', 'chu'],
   ['thiet-lap', 'Thiết lập', 'gear', 'chu'],
 ];
-const VIEWS = { 'ban-hang': renderPos, 'hoa-don': renderInvoices, 'khach-hang': renderCustomers, 'hang-hoa': renderItems, 'so-quy': renderCashbook,
+const VIEWS = { 'lich-hen': renderAppointments, 'ban-hang': renderPos, 'hoa-don': renderInvoices, 'khach-hang': renderCustomers, 'hang-hoa': renderItems, 'so-quy': renderCashbook,
   'bao-cao': renderReports, 'nhan-vien': renderStaff, 'thiet-lap': renderSettings };
 
 function shell() {

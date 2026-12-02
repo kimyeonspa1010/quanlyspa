@@ -41,6 +41,7 @@ Sau khi nhập: vào **Dịch vụ & hàng hoá → Mỹ phẩm → Kiểm kho /
 | Dịch vụ & hàng hoá | Dịch vụ, gói liệu trình (khai báo dịch vụ và số buổi trong gói), mỹ phẩm, kiểm kho, giá vốn |
 | Sổ quỹ | Phiếu thu, phiếu chi theo loại, tồn quỹ theo tiền mặt / ngân hàng |
 | Tổng quan & báo cáo | Doanh thu, thu – chi, lãi gộp, khách mới theo hôm nay / hôm qua, tuần / tháng / quý / năm này hoặc trước, tất cả thời gian, tuỳ chọn; dịch vụ bán chạy; tiền khách trả trước chưa dùng; công nợ |
+| Lịch hẹn | Lịch kiểu Google Calendar theo ngày (mỗi người làm một cột), tuần, tháng, danh sách; danh sách khách đặt hôm nay và 7 ngày tới; đặt lịch tự tạo khách mới; bấm “Khách đến · Lập hoá đơn” để mở sẵn hoá đơn |
 | Phân tích doanh thu | Doanh thu thuần, giá vốn, số hoá đơn, lợi nhuận gộp so với kỳ trước; theo hình thức thanh toán, loại, thứ trong tuần, giờ trong ngày |
 | Phân tích khách hàng | Khách giao dịch, khách mới / quay lại, tỷ lệ rời bỏ, thời gian quay lại trung bình, giá trị trung bình mỗi khách, khách chi tiêu nhiều nhất |
 | Xuất dữ liệu | Thiết lập → Xuất ra Excel: hoá đơn, sổ quỹ, hoa hồng (theo kỳ), khách hàng, thẻ liệu trình, hàng hoá |

@@ -130,6 +130,7 @@ async function overview(range) {
       </div>
       <aside class="side stack">
         <section class="card"><h2>Cần chú ý</h2><div class="stack" style="gap:8px">
+          ${r.lichHen && r.lichHen.n ? `<div class="spread"><a href="#/lich-hen">Lịch hẹn hôm nay</a><b>${r.lichHen.n}</b></div><div class="small muted" style="margin-top:-6px">${r.lichHen.cho} khách đang chờ tới</div>` : ''}
           <div class="spread"><span>Tiền khách trả trước chưa dùng</span><b>${money(r.prepaid.v)}</b></div>
           <div class="small muted" style="margin-top:-6px">${r.prepaid.n} thẻ liệu trình còn ${r.prepaid.b} buổi</div>
           <div class="spread"><span>Khách đang nợ</span><b class="danger">${money(r.debt.s)}</b></div>

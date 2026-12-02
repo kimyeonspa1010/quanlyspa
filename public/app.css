@@ -262,3 +262,60 @@ tr.click:hover td { background: #F7FAF9; }
 .export-grid button { white-space: normal; min-width: 0; overflow: hidden; justify-content: flex-start; text-align: left; height: auto; padding: 10px 12px; display: flex; gap: 10px; align-items: flex-start; }
 .export-grid button small { display: block; color: var(--muted); font-weight: 400; margin-top: 2px; }
 .export-grid button svg { flex-shrink: 0; margin-top: 2px; }
+
+/* ---------- Lịch hẹn ---------- */
+.ap-toolbar { margin-bottom: 12px; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ap-label { font-size: 16px; }
+.ap-wrap { padding: 0; overflow: auto; max-height: calc(100vh - 230px); min-height: 360px; }
+.ap-grid { display: grid; position: relative; min-width: max-content; }
+.ap-corner, .ap-head { position: sticky; top: 0; z-index: 3; background: #fff; border-bottom: 1px solid var(--line); }
+.ap-corner { left: 0; z-index: 4; }
+.ap-head { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 8px 4px; border-left: 1px solid var(--line-soft); min-height: 52px; }
+.ap-dayhead { font-weight: 700; font-size: 14px; border: 0; background: none; height: auto; padding: 4px 10px; border-radius: 99px; }
+button.ap-dayhead:hover { background: var(--primary-soft); }
+.ap-dayhead.today { background: var(--primary); color: #fff; }
+.ap-times { position: sticky; left: 0; z-index: 2; background: #fff; border-right: 1px solid var(--line); }
+.ap-times div { font-size: 12px; color: var(--muted); text-align: right; padding: 2px 8px 0 0; box-sizing: border-box; }
+.ap-col { position: relative; border-left: 1px solid var(--line-soft); cursor: copy;
+  background-image: linear-gradient(to bottom, var(--line-soft) 1px, transparent 1px); }
+.ap-col.is-today { background-color: #F6FBFA; }
+.ap-now { position: absolute; left: 0; right: 0; height: 2px; background: var(--danger); z-index: 2; pointer-events: none; }
+.ap-now::before { content: ''; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
+.ap-block { position: absolute; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 1px; height: auto;
+  padding: 4px 7px; border-radius: 8px; border: 1px solid; text-align: left; font-weight: 400; font-size: 12.5px; line-height: 1.25; overflow: hidden; white-space: normal; cursor: pointer; }
+.ap-block:hover { filter: brightness(.97); box-shadow: 0 2px 8px rgba(16, 24, 40, .15); }
+.ap-time { font-weight: 700; font-size: 12px; }
+.ap-name { font-weight: 700; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.ap-svc { color: inherit; opacity: .85; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
+.ap-dat { background: var(--primary-soft); border-color: #9FD4CC; color: var(--primary-dark); }
+.ap-den { background: var(--ok-soft); border-color: #A6DDBF; color: var(--ok); }
+.ap-vang { background: var(--warn-soft); border-color: #F0C58F; color: var(--warn); }
+.ap-huy { background: #F3F4F6; border-color: var(--line); color: var(--muted); text-decoration: line-through; }
+.badge.ap-dat, .badge.ap-den, .badge.ap-vang, .badge.ap-huy { border: 0; }
+.ap-kh { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #FAFBFC; }
+.ap-x { border: 0; background: none; color: inherit; height: auto; padding: 0 0 0 6px; font-size: 16px; line-height: 1; }
+.field-label { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+.ap-layout { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.ap-main { flex: 999 1 620px; min-width: 0; }
+.ap-side { flex: 1 1 300px; min-width: 0; }
+.ap-side-card { padding: 16px; }
+.ap-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0 4px; }
+.ap-sum div { background: var(--primary-soft); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; }
+.ap-sum b { font-size: 22px; color: var(--primary-dark); } .ap-sum span { font-size: 12.5px; color: var(--muted); }
+.ap-side-day { font-weight: 700; font-size: 14px; margin: 14px 0 6px; }
+.ap-item { display: flex; gap: 10px; align-items: flex-start; width: 100%; height: auto; text-align: left; font-weight: 400; padding: 8px 10px; margin-bottom: 6px;
+  border: 1px solid var(--line-soft); border-left: 0; border-radius: 10px; background: #fff; white-space: normal; box-shadow: inset 3px 0 0 var(--primary); }
+.ap-item:hover { background: var(--primary-soft); }
+.ap-item-time { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 44px; }
+.ap-item-main { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ap-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 0; overflow: hidden; }
+.ap-mhead { font-size: 12.5px; font-weight: 700; color: var(--muted); text-align: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.ap-mcell { min-height: 108px; border-right: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); padding: 4px; display: flex; flex-direction: column; gap: 2px; cursor: copy; min-width: 0; }
+.ap-mcell:nth-child(7n+7) { border-right: 0; }
+.ap-mcell.other { background: #FAFBFC; } .ap-mcell.other .ap-mnum { color: #98A2B3; }
+.ap-mnum { align-self: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; font-weight: 600; font-size: 13px; }
+.ap-mnum:hover { background: var(--line-soft); } .ap-mnum.today { background: var(--primary); color: #fff; }
+.ap-mchip { height: auto; padding: 2px 6px; border-radius: 6px; border: 1px solid; font-size: 12px; font-weight: 400; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; width: 100%; }
+.ap-more { height: auto; padding: 2px 6px; border: 0; background: none; font-size: 12px; color: var(--primary-dark); font-weight: 600; text-align: left; }
+@media (max-width: 640px) { .ap-mcell { min-height: 74px; } .ap-mchip b { display: none; } }
+@media (max-width: 760px) { .ap-side { order: -1; } .ap-wrap { max-height: 70vh; } }

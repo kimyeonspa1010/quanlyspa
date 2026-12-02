@@ -5,7 +5,7 @@ import { openQuickEntry } from './quick.js';
 
 // Giữ các hoá đơn đang lập khi chuyển màn hình
 const pos = { tabs: [newCart()], cur: 0, group: 'all', q: '' };
-function newCart() { return { khach: null, the: [], lines: [], giam_gia: 0, giam_kieu: 'tien', tien_mat: null, chuyen_khoan: 0, the_tt: 0, ghi_chu: '' }; }
+function newCart() { return { lich_hen_id: null, khach: null, the: [], lines: [], giam_gia: 0, giam_kieu: 'tien', tien_mat: null, chuyen_khoan: 0, the_tt: 0, ghi_chu: '' }; }
 const cart = () => pos.tabs[pos.cur];
 
 function totals(c) {
@@ -174,7 +174,7 @@ export async function renderPos(view, preselectId) {
     const btn = view.querySelector('#pay'); btn.disabled = true;
     try {
       const inv = await api('/api/invoices', {
-        khach_id: c.khach ? c.khach.id : null, giam_gia: t.giam, ghi_chu: c.ghi_chu,
+        khach_id: c.khach ? c.khach.id : null, giam_gia: t.giam, ghi_chu: c.ghi_chu, lich_hen_id: c.lich_hen_id || null,
         tien_mat: t.tm, chuyen_khoan: c.chuyen_khoan, the: c.the_tt,
         lines: c.lines.map((l) => ({ hang_hoa_id: l.hang_hoa_id, so_luong: l.so_luong, don_gia: l.don_gia, giam_gia: l.giam_gia, ktv_ids: l.ktv_ids, tu_van_id: l.tu_van_id || null, tip: l.tip, the_id: l.the_id || null })),
       });
@@ -261,5 +261,26 @@ export async function renderPos(view, preselectId) {
     if (cart().lines.length || cart().khach) { pos.tabs.push(newCart()); pos.cur = pos.tabs.length - 1; }
     await setCustomer({ id: preselectId });
     history.replaceState(null, '', '#/ban-hang');
+  }
+  // Mở từ Lịch hẹn: hoá đơn mới với khách, dịch vụ và người làm đã đặt; thanh toán xong lịch chuyển "Khách đã đến"
+  const pf = state.posPrefill;
+  if (pf) {
+    state.posPrefill = null;
+    if (cart().lines.length || cart().khach) { pos.tabs.push(newCart()); pos.cur = pos.tabs.length - 1; }
+    const c = cart();
+    c.lich_hen_id = pf.lich_hen_id;
+    if (pf.ghi_chu) c.ghi_chu = pf.ghi_chu;
+    if (pf.khach_id) await setCustomer({ id: pf.khach_id });
+    for (const id of pf.dich_vu_ids || []) {
+      const item = items.find((i) => i.id === id);
+      if (!item) continue;
+      // Khách có thẻ liệu trình đúng dịch vụ này thì trừ thẻ, không thu tiền
+      const card = cart().the.find((th) => th.dich_vu_id === id && !cart().lines.some((l) => l.the_id === th.id));
+      addLine(item, card);
+      const line = cart().lines[cart().lines.length - 1];
+      if (line && pf.nhan_vien_id && line.loai !== 'hang_hoa') line.ktv_ids = [pf.nhan_vien_id];
+    }
+    draw();
+    toast('Đã mở hoá đơn từ lịch hẹn. Thanh toán xong, lịch tự chuyển "Khách đã đến".');
   }
 }

@@ -182,6 +182,8 @@ const ICONS = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   print: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
   logout: '<path d="M15 4h4v16h-4M10 16l-4-4 4-4M6 12h10"/>',
+  left: '<path d="M15 6l-6 6 6 6"/>',
+  right: '<path d="M9 6l6 6-6 6"/>',
   calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
   download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',

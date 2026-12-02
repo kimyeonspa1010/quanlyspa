@@ -11,7 +11,7 @@ const ALLOWED = [
   /^\/api\/invoices$/, /^\/api\/invoices\/[^/]+\/cancel$/,
   /^\/api\/cards\/[^/]+\/refund$/,
   /^\/api\/items$/, /^\/api\/cashbook$/, /^\/api\/staff$/, /^\/api\/commission-rules$/,
-  /^\/api\/settings$/,
+  /^\/api\/settings$/, /^\/api\/appointments$/,
 ];
 
 class QueueError extends Error {}

@@ -42,6 +42,8 @@
       FROM hoa_don h WHERE h.khach_id=? ORDER BY h.thoi_gian DESC LIMIT 100`, k.id);
     k.tong_chi = one("SELECT COALESCE(SUM(khach_can_tra),0) s, COUNT(*) n FROM hoa_don WHERE khach_id=? AND trang_thai='hoan_thanh'", k.id);
     k.lich_su_the = q(`SELECT x.*, t.ten FROM hoan_huy_the x JOIN the_lieu_trinh t ON t.id=x.the_id WHERE t.khach_id=? ORDER BY x.thoi_gian DESC`, k.id);
+    k.lich_hen = q(`SELECT l.*, n.ten AS nhan_vien_ten FROM lich_hen l LEFT JOIN nhan_vien n ON n.id=l.nhan_vien_id
+      WHERE l.khach_id=? ORDER BY l.thoi_gian DESC LIMIT 20`, k.id).map(apptRow);
     return k;
   }
 
@@ -119,7 +121,8 @@
     const lowStock = q("SELECT ten, ton FROM hang_hoa WHERE loai='hang_hoa' AND dang_kd=1 AND ton BETWEEN 0 AND 3 AND gia_ban>0 ORDER BY ton LIMIT 10");
     const negStock = one("SELECT COUNT(*) n FROM hang_hoa WHERE loai='hang_hoa' AND dang_kd=1 AND ton<0").n;
     const birthdays = q("SELECT id, ten, sdt FROM khach_hang WHERE substr(ngay_sinh,6,5)=strftime('%m-%d','now','localtime')");
-    return { series, tong: { ...tot, ...cashTot, khach_moi: newCus, gia_von_hang: cogs, buoi_tru_the: usedSessions }, top, chi_theo_muc: chiDm, prepaid, debt, lowStock, negStock, birthdays };
+    const lichHen = one("SELECT COUNT(*) n, COALESCE(SUM(CASE WHEN trang_thai='dat' THEN 1 ELSE 0 END),0) cho FROM lich_hen WHERE substr(thoi_gian,1,10)=date('now','localtime') AND trang_thai!='huy'");
+    return { series, tong: { ...tot, ...cashTot, khach_moi: newCus, gia_von_hang: cogs, buoi_tru_the: usedSessions }, top, chi_theo_muc: chiDm, prepaid, debt, lowStock, negStock, birthdays, lichHen };
   }
 
 
@@ -251,5 +254,19 @@
     return fn(p.get('from') || '0000-00-00', p.get('to') || '9999-12-31');
   }
 
-  return { bootstrap, listItems, listCustomers, getCustomer, getInvoice, listInvoices, cashbook, report, staffReport, staffDetail, getRules, analytics, exportRows };
+  // ---------- Lịch hẹn ----------
+  const APPT = `SELECT l.*, k.ten AS khach_ten, k.sdt AS khach_sdt, k.ma AS khach_ma, n.ten AS nhan_vien_ten, h.ma AS hoa_don_ma
+    FROM lich_hen l LEFT JOIN khach_hang k ON k.id=l.khach_id LEFT JOIN nhan_vien n ON n.id=l.nhan_vien_id LEFT JOIN hoa_don h ON h.id=l.hoa_don_id`;
+  function apptRow(r) { if (r) { try { r.dich_vu_ids = JSON.parse(r.dich_vu_ids || '[]'); } catch { r.dich_vu_ids = []; } } return r; }
+  function listAppointments(p) {
+    const from = p.get('from') || '0000-00-00', to = p.get('to') || '9999-12-31';
+    return q(`${APPT} WHERE substr(l.thoi_gian,1,10) BETWEEN ? AND ? ORDER BY l.thoi_gian`, from, to).map(apptRow);
+  }
+  function getAppointment(id) {
+    const r = one(`${APPT} WHERE l.id=?`, Number(id));
+    if (!r) throw notFound('Không tìm thấy lịch hẹn');
+    return apptRow(r);
+  }
+
+  return { bootstrap, listItems, listCustomers, getCustomer, getInvoice, listInvoices, cashbook, report, staffReport, staffDetail, getRules, analytics, exportRows, listAppointments, getAppointment };
 });

@@ -18,7 +18,7 @@ const one = (sql, ...a) => db.prepare(sql).get(...a);
 const run = (sql, ...a) => db.prepare(sql).run(...a);
 const Q = makeQueries({ q, one, notFound: (msg) => new HttpError(404, msg) });
 const A = makeActions({ q, one, run, tx, now, nextCode, Q, fail: (status, msg) => new HttpError(status, msg) });
-const { saveCustomer, payDebt, createInvoice, cancelInvoice, refundCard, saveItem, addVoucher, saveStaff, saveRules } = A;
+const { saveCustomer, payDebt, createInvoice, cancelInvoice, refundCard, saveItem, addVoucher, saveStaff, saveRules, saveAppointment } = A;
 
 // ---------- Đăng nhập ----------
 const sessions = new Map();
@@ -55,6 +55,8 @@ const staffDetail = (req, _u, p) => Q.staffDetail(p.id, req.query);
 const getRules = () => Q.getRules();
 const analytics = (req) => Q.analytics(req.query);
 const exportRows = (req) => Q.exportRows(req.query);
+const listAppointments = (req) => Q.listAppointments(req.query);
+const getAppointment = (_r, _u, p) => Q.getAppointment(p.id);
 
 // ---------- Thiết lập, nhập dữ liệu, sao lưu ----------
 const SETTING_KEYS = ['ten_spa', 'dia_chi', 'sdt', 'loi_cam_on', 'ngan_hang', 'so_tai_khoan', 'chu_tai_khoan', 'thu_muc_sao_luu'];
@@ -101,6 +103,9 @@ const routes = [
   ['GET', '/api/bootstrap', bootstrap, 'all'],
   ['GET', '/api/customers', listCustomers, 'all'],
   ['POST', '/api/customers', saveCustomer, 'all'],
+  ['GET', '/api/appointments', listAppointments, 'all'],
+  ['GET', '/api/appointments/:id', getAppointment, 'all'],
+  ['POST', '/api/appointments', saveAppointment, 'all'],
   ['GET', '/api/customers/:id', getCustomer, 'all'],
   ['POST', '/api/customers/:id/pay-debt', payDebt, 'all'],
   ['POST', '/api/invoices', createInvoice, 'all'],

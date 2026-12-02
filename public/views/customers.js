@@ -1,6 +1,7 @@
 // Khách hàng: danh sách, hồ sơ, thẻ liệu trình, hoàn / huỷ thẻ, thu nợ
 import { api, state, esc, money, vnd, fmtDate, icon, toast, openModal, bindMoneyInputs, parseMoney, isOwner } from '../core.js';
 import { showInvoice } from './invoices.js';
+import { openForm as openAppointment, APPT_STATUS } from './appointments.js';
 
 const st = { q: '' };
 
@@ -31,7 +32,7 @@ export async function renderCustomer(view, id) {
   const active = k.the.filter((t) => t.trang_thai === 'dang_dung');
   view.innerHTML = `<div class="page-head"><div><a href="#/khach-hang">← Khách hàng</a><h1 style="margin-top:4px">${esc(k.ten)}</h1>
       <div class="muted">${esc(k.sdt || 'Chưa có SĐT')} · ${esc(k.ma)}${k.ngay_sinh ? ' · Sinh nhật ' + fmtDate(k.ngay_sinh) : ''}${k.ngay_tao ? ' · Khách từ ' + fmtDate(k.ngay_tao) : ''}</div></div>
-      <div class="row w-only"><button id="edit">Sửa hồ sơ</button><a class="btn btn-primary" href="#/ban-hang/${k.id}">Lập hoá đơn</a></div></div>
+      <div class="row w-only"><button id="edit">Sửa hồ sơ</button><button id="book">${icon('calendar', 16)}Đặt lịch</button><a class="btn btn-primary" href="#/ban-hang/${k.id}">Lập hoá đơn</a></div></div>
     <div class="kpis">
       <div class="card kpi"><div class="label">Tổng đã chi</div><div class="value">${money(k.tong_chi.s)}</div><div class="sub">${k.tong_chi.n} hoá đơn</div></div>
       <div class="card kpi"><div class="label">Thẻ liệu trình đang dùng</div><div class="value">${active.length}</div><div class="sub">còn ${active.reduce((s, t) => s + t.tong_buoi - t.da_dung - t.da_hoan, 0)} buổi</div></div>
@@ -53,6 +54,9 @@ export async function renderCustomer(view, id) {
             </div>`; }).join('')}</div>` : '<div class="muted">Khách chưa mua gói liệu trình nào</div>'}
           ${k.lich_su_the.length ? `<h3 style="margin-top:14px">Lịch sử hoàn / huỷ thẻ</h3>${k.lich_su_the.map((x) => `<div class="small">${fmtDate(x.thoi_gian, true)} · ${x.kieu === 'hoan' ? 'Hoàn' : 'Huỷ'} ${esc(x.ten)} · ${x.so_buoi} buổi${x.so_tien ? ' · trả ' + vnd(x.so_tien) : ''} · ${esc(x.ly_do)} · duyệt: ${esc(x.nguoi_duyet || '')}</div>`).join('')}` : ''}
         </section>
+        ${(k.lich_hen || []).length ? `<section class="card"><h2>Lịch hẹn</h2>${k.lich_hen.map((a) => `<div class="spread" style="padding:6px 0;border-top:1px solid var(--line-soft)">
+          <span><b>${a.thoi_gian.slice(11, 16)}</b> ${fmtDate(a.thoi_gian)} · ${esc(a.dich_vu || 'Chưa chọn dịch vụ')}${a.nhan_vien_ten ? ' · ' + esc(a.nhan_vien_ten) : ''}</span>
+          <span class="badge ${(APPT_STATUS[a.trang_thai] || {}).cls || ''}">${(APPT_STATUS[a.trang_thai] || {}).label || a.trang_thai}</span></div>`).join('')}</section>` : ''}
         <section class="card" style="padding:0"><h2 style="padding:16px 16px 0">Lịch sử mua và điều trị</h2><div class="table-wrap"><table>
           <thead><tr><th>Ngày</th><th>Mã</th><th>Nội dung</th><th class="num">Tiền</th></tr></thead>
           <tbody>${k.hoa_don.map((h) => `<tr class="click" data-hd="${h.id}"><td>${fmtDate(h.thoi_gian)}</td><td>${esc(h.ma)}</td>
@@ -75,6 +79,8 @@ export async function renderCustomer(view, id) {
     </div>`;
   const reload = () => renderCustomer(view, id);
   if (!state.readOnly) view.querySelector('#edit').onclick = () => editCustomer(k, reload);
+  const book = view.querySelector('#book');
+  if (book) book.onclick = () => openAppointment({ khach_id: k.id, khach_ten: k.ten, khach_sdt: k.sdt, khach_ma: k.ma }, reload);
   view.querySelectorAll('[data-hd]').forEach((tr) => tr.onclick = () => showInvoice(Number(tr.dataset.hd), reload));
   const pd = view.querySelector('#paydebt');
   if (pd) pd.onclick = (e) => { e.preventDefault(); payDebt(k, reload); };

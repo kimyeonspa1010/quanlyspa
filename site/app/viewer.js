@@ -7,6 +7,7 @@
 // Dữ liệu chỉ đi giữa Google Drive và trình duyệt này, không qua máy chủ nào khác.
 import { state, esc, icon, toast, money, BANKS, reloadData } from './core.js';
 import { renderPos } from './views/pos.js';
+import { renderAppointments } from './views/appointments.js';
 import { renderCustomers, renderCustomer } from './views/customers.js';
 import { renderInvoices } from './views/invoices.js';
 import { renderItems } from './views/items.js';
@@ -157,7 +158,7 @@ function nextCode(table, prefix) {
   for (const r of q(`SELECT ma FROM ${table} WHERE ma LIKE ?`, prefix + '%')) { const n = Number(r.ma.slice(prefix.length)); if (Number.isFinite(n) && n > max) max = n; }
   return prefix + String(max + 1).padStart(6, '0');
 }
-const TABLES = ['khach_hang', 'hang_hoa', 'nhan_vien', 'the_lieu_trinh', 'hoa_don'];
+const TABLES = ['khach_hang', 'hang_hoa', 'nhan_vien', 'the_lieu_trinh', 'hoa_don', 'lich_hen'];
 
 async function openBuffer(buf, ops = []) {
   if (buf[18] === 2) { buf[18] = 1; buf[19] = 1; } // file ở chế độ WAL: chuyển sang chế độ thường để mở trong trình duyệt
@@ -165,6 +166,8 @@ async function openBuffer(buf, ops = []) {
   if (web.db) web.db.close();
   web.db = new web.SQL.Database(buf);
   web.Q = makeSpaQueries({ q, one, notFound: (m) => new Error(m) });
+  // Máy quầy bản trước 0.5.0 chưa có lịch hẹn: vẫn xem được (bảng trống) nhưng chưa đặt lịch từ xa được
+  web.apptSupported = !!one("SELECT 1 AS x FROM sqlite_master WHERE type='table' AND name='lich_hen'");
   web.A = makeSpaActions({ q, one, run, tx, now, nextCode, Q: web.Q, fail: (_s, m) => new Error(m) });
   // Máy quầy chạy bản cũ (chưa có hàng chờ) thì chưa nhận được thao tác từ xa
   web.queueSupported = !!one("SELECT 1 AS x FROM sqlite_master WHERE type='table' AND name='hang_cho_da_xu_ly'");
@@ -199,6 +202,7 @@ async function router(path, body) {
   switch (res) {
     case 'bootstrap': return { ...Q.bootstrap(), lan: [], version: 'web' };
     case 'customers': return id ? Q.getCustomer(id) : Q.listCustomers(p);
+    case 'appointments': return id ? Q.getAppointment(id) : Q.listAppointments(p);
     case 'invoices': return id ? Q.getInvoice(id) : Q.listInvoices(p);
     case 'items': return Q.listItems();
     case 'cashbook': return Q.cashbook(p);
@@ -215,6 +219,7 @@ async function router(path, body) {
 // ---------- Ghi dữ liệu: chạy ngay trong trình duyệt + gửi phiếu chờ ----------
 const WRITES = [
   [/^\/api\/customers$/, 'saveCustomer', 'khach_hang'],
+  [/^\/api\/appointments$/, 'saveAppointment', 'lich_hen'],
   [/^\/api\/customers\/([^/]+)\/pay-debt$/, 'payDebt'],
   [/^\/api\/invoices$/, 'createInvoice'],
   [/^\/api\/invoices\/([^/]+)\/cancel$/, 'cancelInvoice'],
@@ -225,10 +230,10 @@ const WRITES = [
   [/^\/api\/commission-rules$/, 'saveRules'],
   [/^\/api\/settings$/, 'saveSettings'],
 ];
-const PATH_TABLE = { customers: 'khach_hang', invoices: 'hoa_don', cards: 'the_lieu_trinh' };
-const FIELD_TABLE = { khach_id: 'khach_hang', hang_hoa_id: 'hang_hoa', dich_vu_id: 'hang_hoa', tu_van_id: 'nhan_vien', ktv_ids: 'nhan_vien', the_id: 'the_lieu_trinh' };
+const PATH_TABLE = { customers: 'khach_hang', invoices: 'hoa_don', cards: 'the_lieu_trinh', appointments: 'lich_hen' };
+const FIELD_TABLE = { khach_id: 'khach_hang', hang_hoa_id: 'hang_hoa', dich_vu_id: 'hang_hoa', tu_van_id: 'nhan_vien', ktv_ids: 'nhan_vien', nhan_vien_id: 'nhan_vien', the_id: 'the_lieu_trinh', lich_hen_id: 'lich_hen' };
 const WAIT = 'vừa tạo trên điện thoại, máy quầy chưa nhận. Chờ khoảng 1 phút, bấm "Tải bản mới nhất" rồi làm tiếp.';
-const WAIT_MSG = { the_lieu_trinh: 'Thẻ liệu trình này ' + WAIT, hoa_don: 'Hoá đơn này ' + WAIT, khach_hang: 'Khách này ' + WAIT, hang_hoa: 'Mục này ' + WAIT, nhan_vien: 'Nhân viên này ' + WAIT };
+const WAIT_MSG = { the_lieu_trinh: 'Thẻ liệu trình này ' + WAIT, hoa_don: 'Hoá đơn này ' + WAIT, khach_hang: 'Khách này ' + WAIT, hang_hoa: 'Mục này ' + WAIT, nhan_vien: 'Nhân viên này ' + WAIT, lich_hen: 'Lịch hẹn này ' + WAIT };
 
 // Mã trong trình duyệt → mã gửi cho máy quầy (dữ liệu mới tạo trên điện thoại dùng mã tạm "tmp:…")
 function toTmp(table, v) {
@@ -285,6 +290,11 @@ function describe(path, body, result) {
   const kh = body.khach_id ? one('SELECT ten FROM khach_hang WHERE id=?', body.khach_id) : null;
   if (path === '/api/invoices') return `Hoá đơn ${money(result && result.khach_can_tra)}đ – ${kh ? kh.ten : 'Khách lẻ'}`;
   if (path === '/api/customers') return (body.id ? 'Sửa khách ' : 'Thêm khách ') + (body.ten || '');
+  if (path === '/api/appointments') {
+    const who = (result && result.khach_ten) || (body.khach_moi && (body.khach_moi.ten || body.khach_moi.sdt)) || '';
+    if (body.trang_thai && Object.keys(body).length === 2) return `Lịch hẹn ${who}: ${({ huy: 'huỷ', khong_den: 'không đến', dat: 'đặt lại', da_den: 'đã đến' })[body.trang_thai] || body.trang_thai}`;
+    return `${body.id ? 'Sửa lịch hẹn' : 'Đặt lịch'} ${who} ${String(body.thoi_gian || '').slice(11, 16)} ${String(body.thoi_gian || '').slice(8, 10)}/${String(body.thoi_gian || '').slice(5, 7)}`;
+  }
   if (path.endsWith('/pay-debt')) return `Thu nợ ${money(body.so_tien)}đ`;
   if (path.endsWith('/cancel')) return 'Huỷ hoá đơn: ' + (body.ly_do || '');
   if (path.endsWith('/refund')) return (body.kieu === 'huy' ? 'Huỷ thẻ: ' : 'Hoàn thẻ: ') + (body.ly_do || '');
@@ -311,6 +321,7 @@ async function write(path, body) {
   const w = findWrite(path);
   if (!w) throw new Error('Chức năng này chỉ làm được trên máy quầy');
   if (path === '/api/staff' && body.ma_pin) throw new Error('Đổi mã PIN chỉ làm được trên máy quầy');
+  if ((path === '/api/appointments' || body.lich_hen_id) && !web.apptSupported) throw new Error('App ở máy quầy chưa có Lịch hẹn. Hãy cài bản mới (0.5.0 trở lên) trên máy quầy, bấm Đồng bộ ngay, rồi tải lại trang này.');
   // Chuẩn bị phiếu gửi máy quầy (đổi mã dữ liệu mới tạo trên điện thoại thành mã tạm)
   const sendPath = path.replace(/\/api\/(customers|invoices|cards)\/([^/]+)/, (all, res, id) => `/api/${res}/${encodeURIComponent(toTmp(PATH_TABLE[res], id))}`);
   const tableOfId = w.creates && body.id ? w.creates : null;
@@ -407,6 +418,7 @@ async function renderWebSettings(view) {
 // ---------- Menu và điều hướng ----------
 const MENU = [
   ['ban-hang', 'Bán hàng', 'cart', renderPos],
+  ['lich-hen', 'Lịch hẹn', 'calendar', renderAppointments],
   ['hoa-don', 'Hoá đơn', 'receipt', renderInvoices],
   ['khach-hang', 'Khách hàng', 'users', renderCustomers],
   ['hang-hoa', 'Dịch vụ & hàng hoá', 'box', renderItems],

@@ -7,6 +7,12 @@
 })(typeof self !== 'undefined' ? self : this, function makeActions({ q, one, run, tx, now, nextCode, Q, fail }) {
   const bad = (msg) => { throw fail(400, msg); };
   const int = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? n : 0; };
+  // Bảng lịch hẹn: tạo nếu chưa có (máy quầy lúc khởi động, bản web khi mở dữ liệu của máy quầy bản cũ)
+  run(`CREATE TABLE IF NOT EXISTS lich_hen (
+    id INTEGER PRIMARY KEY, khach_id INTEGER REFERENCES khach_hang(id), thoi_gian TEXT NOT NULL, thoi_luong INTEGER NOT NULL DEFAULT 60,
+    dich_vu TEXT, dich_vu_ids TEXT, nhan_vien_id INTEGER REFERENCES nhan_vien(id), ghi_chu TEXT,
+    trang_thai TEXT NOT NULL DEFAULT 'dat', hoa_don_id INTEGER REFERENCES hoa_don(id), nguoi_tao TEXT, tao_luc TEXT, sua_luc TEXT)`);
+  run('CREATE INDEX IF NOT EXISTS idx_lich_hen_tg ON lich_hen(thoi_gian)');
 
   // ---------- Khách hàng ----------
   function saveCustomer(_r, _u, _p, b) {
@@ -135,6 +141,7 @@
           VALUES (?,?,?,?,?,?,?,?,?,?)`, 'TT' + ma + suffix, t, 'thu', 'Tiền khách trả', pt, amt, khach ? khach.ten : 'Khách lẻ', khach ? khach.id : null, hdId, u.ten);
       }
       if (conNo > 0) run('UPDATE khach_hang SET cong_no=cong_no+? WHERE id=?', conNo, khach.id);
+      if (b.lich_hen_id) run("UPDATE lich_hen SET trang_thai='da_den', hoa_don_id=?, sua_luc=? WHERE id=?", hdId, t, int(b.lich_hen_id));
       return Q.getInvoice(hdId);
     });
   }
@@ -255,6 +262,47 @@
   }
 
 
+  // ---------- Lịch hẹn ----------
+  const APPT_STATUS = ['dat', 'da_den', 'khong_den', 'huy'];
+  function saveAppointment(_r, u, _p, b) {
+    return tx(() => {
+      // Chỉ đổi trạng thái (khách đã đến, không đến, huỷ hẹn, đặt lại)
+      if (b.id && Object.keys(b).every((k) => ['id', 'trang_thai'].includes(k))) {
+        if (!APPT_STATUS.includes(b.trang_thai)) bad('Trạng thái lịch hẹn không hợp lệ');
+        if (!one('SELECT id FROM lich_hen WHERE id=?', int(b.id))) bad('Không tìm thấy lịch hẹn');
+        run('UPDATE lich_hen SET trang_thai=?, sua_luc=? WHERE id=?', b.trang_thai, now(), int(b.id));
+        return Q.getAppointment(int(b.id));
+      }
+      const tg = String(b.thoi_gian || '').trim().replace('T', ' ').slice(0, 16);
+      if (!/^\d{4}-\d{2}-\d{2} ([01]\d|2[0-3]):[0-5]\d$/.test(tg)) bad('Chọn ngày và giờ hẹn');
+      const dur = Math.min(600, Math.max(10, int(b.thoi_luong) || 60));
+      // Khách: chọn khách có sẵn, hoặc nhập tên + SĐT để tạo khách mới (trùng SĐT thì dùng khách cũ)
+      let khachId = b.khach_id ? int(b.khach_id) : null;
+      if (khachId && !one('SELECT id FROM khach_hang WHERE id=?', khachId)) bad('Không tìm thấy khách');
+      if (!khachId) {
+        const m = b.khach_moi || {};
+        const ten = String(m.ten || '').trim(), sdt = String(m.sdt || '').replace(/\D/g, '');
+        if (!ten && !sdt) bad('Chọn khách hoặc nhập tên, số điện thoại khách mới');
+        const old = sdt ? one('SELECT id FROM khach_hang WHERE sdt=?', sdt) : null;
+        khachId = old ? old.id : saveCustomer(null, u, {}, { ten: ten || sdt, sdt, nguon: m.nguon || 'Đặt lịch hẹn', ghi_chu: m.ghi_chu || null }).id;
+      }
+      const ids = (Array.isArray(b.dich_vu_ids) ? b.dich_vu_ids : []).map(int).filter(Boolean);
+      const names = ids.map((id) => (one('SELECT ten FROM hang_hoa WHERE id=?', id) || {}).ten).filter(Boolean);
+      const dv = [...names, String(b.dich_vu_khac || '').trim()].filter(Boolean).join(', ') || null;
+      const nv = b.nhan_vien_id ? int(b.nhan_vien_id) : null;
+      const f = [khachId, tg, dur, dv, JSON.stringify(ids), nv, String(b.ghi_chu || '').trim() || null];
+      if (b.id) {
+        if (!one('SELECT id FROM lich_hen WHERE id=?', int(b.id))) bad('Không tìm thấy lịch hẹn');
+        run('UPDATE lich_hen SET khach_id=?, thoi_gian=?, thoi_luong=?, dich_vu=?, dich_vu_ids=?, nhan_vien_id=?, ghi_chu=?, sua_luc=? WHERE id=?', ...f, now(), int(b.id));
+        if (APPT_STATUS.includes(b.trang_thai)) run('UPDATE lich_hen SET trang_thai=? WHERE id=?', b.trang_thai, int(b.id));
+        return Q.getAppointment(int(b.id));
+      }
+      const id = Number(run(`INSERT INTO lich_hen (khach_id, thoi_gian, thoi_luong, dich_vu, dich_vu_ids, nhan_vien_id, ghi_chu, trang_thai, nguoi_tao, tao_luc)
+        VALUES (?,?,?,?,?,?,?,'dat',?,?)`, ...f, u ? u.ten : null, now()).lastInsertRowid);
+      return Q.getAppointment(id);
+    });
+  }
+
   // Thông tin spa và tài khoản ngân hàng (dùng cho bản web; máy quầy có thêm thư mục sao lưu)
   const SHOP_KEYS = ['ten_spa', 'dia_chi', 'sdt', 'loi_cam_on', 'ngan_hang', 'so_tai_khoan', 'chu_tai_khoan'];
   function saveSettings(_r, _u, _p, b) {
@@ -262,5 +310,5 @@
     return Q.bootstrap().settings;
   }
 
-  return { saveCustomer, payDebt, createInvoice, cancelInvoice, refundCard, saveItem, addVoucher, saveStaff, saveRules, saveSettings, SHOP_KEYS };
+  return { saveCustomer, payDebt, createInvoice, cancelInvoice, refundCard, saveItem, addVoucher, saveStaff, saveRules, saveSettings, saveAppointment, SHOP_KEYS };
 });
