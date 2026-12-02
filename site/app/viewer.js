@@ -14,7 +14,7 @@ import { renderItems } from './views/items.js';
 import { renderCashbook } from './views/cashbook.js';
 import { renderReports } from './views/reports.js';
 import { renderStaff } from './views/staff.js';
-import { renderExport } from './views/export.js';
+import { renderExport, renderKiotvietExport } from './views/export.js';
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const DRIVE = 'https://www.googleapis.com/drive/v3';
@@ -209,6 +209,7 @@ async function router(path, body) {
     case 'report': return Q.report(p);
     case 'analytics': return Q.analytics(p);
     case 'export': return Q.exportRows(p);
+    case 'export-kiotviet': return Q.kiotvietRows(p);
     case 'staff-report': return Q.staffReport(p);
     case 'staff': if (sub === 'detail') return Q.staffDetail(id, p); break;
     case 'commission-rules': return Q.getRules();
@@ -375,6 +376,7 @@ async function renderWebSettings(view) {
         ${f('so_tai_khoan', 'Số tài khoản')}${f('chu_tai_khoan', 'Tên chủ tài khoản', 'VIẾT HOA KHÔNG DẤU')}</div></section>
       <div><button class="btn-primary btn-lg" id="w-save">Lưu thiết lập</button></div>
       <section class="card" id="export"></section>
+      <section class="card" id="export-kv"></section>
     </div>
     <aside class="side stack">
       <section class="card"><h2>Bản sao toàn bộ dữ liệu</h2>
@@ -386,6 +388,7 @@ async function renderWebSettings(view) {
           <li>Sao lưu vào ổ USB / thư mục khác</li><li>Đổi mã PIN nhân viên</li></ul></section>
     </aside></div>`;
   renderExport(view.querySelector('#export'));
+  renderKiotvietExport(view.querySelector('#export-kv'));
   view.querySelector('#w-reload').onclick = () => load();
   view.querySelector('#w-out').onclick = () => signOut();
   view.querySelector('#w-switch').onclick = () => {

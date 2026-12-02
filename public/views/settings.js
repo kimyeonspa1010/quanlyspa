@@ -1,6 +1,6 @@
 // Thiết lập: thông tin spa, tài khoản ngân hàng (mã QR), sao lưu, nhập dữ liệu KiotViet
 import { api, state, esc, fmtDate, toast, reloadData, confirmBox, openModal, logout, BANKS } from '../core.js';
-import { renderExport } from './export.js';
+import { renderExport, renderKiotvietExport } from './export.js';
 
 
 export async function renderSettings(view) {
@@ -21,6 +21,7 @@ export async function renderSettings(view) {
         <div class="row" style="margin-top:10px"><button id="bk">Sao lưu ngay</button><span class="small muted">Lần gần nhất: ${s.sao_luu_cuoi ? fmtDate(s.sao_luu_cuoi, true) : 'chưa có'}</span></div></section>
       <div><button class="btn-primary btn-lg" id="save">Lưu thiết lập</button></div>
       <section class="card" id="export"></section>
+      <section class="card" id="export-kv"></section>
     </div>
     <aside class="side stack">
       <section class="card"><h2>Nhập dữ liệu từ KiotViet</h2>
@@ -35,6 +36,7 @@ export async function renderSettings(view) {
     </aside></div>`;
   renderGoogle(view.querySelector('#gdrive'));
   renderExport(view.querySelector('#export'));
+  renderKiotvietExport(view.querySelector('#export-kv'));
   view.querySelector('#shutdown').onclick = async () => {
     if (!(await confirmBox('Tắt app', 'Tắt app trên máy chính? Muốn dùng lại thì mở biểu tượng Quản lý Spa.', 'Tắt app'))) return;
     try { await api('/api/shutdown', {}); } catch {}

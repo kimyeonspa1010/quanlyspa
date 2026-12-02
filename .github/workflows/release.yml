@@ -59,13 +59,16 @@ jobs:
           name: windows
           path: dist/*.exe
 
+  # Bản chip Intel đóng gói trên máy Linux (máy Mac Intel của GitHub thường không có sẵn)
   mac:
-    runs-on: macos-latest
-    timeout-minutes: 40
+    # Đóng gói bản macOS trên máy Linux (máy Mac của GitHub thường phải xếp hàng rất lâu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
-      fail-fast: false
       matrix:
         include:
+          - arch: x64
+            label: Intel
           - arch: arm64
             label: AppleSilicon
     steps:
@@ -84,7 +87,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Tao Quan Ly Spa.app va file .dmg
+      - name: Tao Quan Ly Spa.app va file .zip (${{ matrix.label }})
         run: |
           set -e
           V=$(node -v)
@@ -98,63 +101,15 @@ jobs:
           chmod +x "$APP/Contents/MacOS/QuanLySpa" "$APP/Contents/Resources/node"
           sed "s/__VERSION__/${{ inputs.version }}/g" build/mac/Info.plist > "$APP/Contents/Info.plist"
           cp build/icon/app.icns "$APP/Contents/Resources/app.icns"
-          codesign --force --deep --sign - "$APP" || echo "Bo qua buoc ky ad-hoc"
-          ln -s /Applications stage/Applications
           mkdir -p dist
-          # hdiutil đôi khi đoán thiếu dung lượng: đặt sẵn kích thước và thử lại vài lần
-          for i in 1 2 3; do
-            hdiutil create -volname "Quan Ly Spa" -srcfolder stage -fs HFS+ -size 300m -ov -format UDZO "dist/QuanLySpa-macOS-${{ matrix.label }}.dmg" && break
-            echo "Thu lai lan $i"; sleep 5
-          done
-          test -f "dist/QuanLySpa-macOS-${{ matrix.label }}.dmg"
+          (cd stage && zip -r -y -X "../dist/QuanLySpa-macOS-${{ matrix.label }}.zip" "Quan Ly Spa.app")
       - uses: actions/upload-artifact@v4
         with:
-          name: mac-${{ matrix.arch }}
-          path: dist/*.dmg
-
-  # Bản chip Intel đóng gói trên máy Linux (máy Mac Intel của GitHub thường không có sẵn)
-  mac-intel:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - name: Ghi thong tin Google cai san
-        shell: bash
-        env:
-          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-        run: |
-          if [ -n "$GOOGLE_CLIENT_SECRET" ]; then
-            printf '{"client_secret":"%s"}' "$GOOGLE_CLIENT_SECRET" > server/google-builtin.json
-            echo "Da cai san Google client secret"
-          else
-            echo "::warning::Chua co GOOGLE_CLIENT_SECRET trong Settings > Secrets cua kho, ban cai se phai nhap tay"
-          fi
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - name: Tao Quan Ly Spa.app va file .zip (Intel)
-        run: |
-          set -e
-          V=$(node -v)
-          curl -fsSL "https://nodejs.org/dist/$V/node-$V-darwin-x64.tar.gz" -o node.tgz
-          tar -xzf node.tgz
-          APP="stage/Quan Ly Spa.app"
-          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/app"
-          cp -R server public package.json README.md "$APP/Contents/Resources/app/"
-          cp "node-$V-darwin-x64/bin/node" "$APP/Contents/Resources/node"
-          cp build/mac/launcher.sh "$APP/Contents/MacOS/QuanLySpa"
-          chmod +x "$APP/Contents/MacOS/QuanLySpa" "$APP/Contents/Resources/node"
-          sed "s/__VERSION__/${{ inputs.version }}/g" build/mac/Info.plist > "$APP/Contents/Info.plist"
-          cp build/icon/app.icns "$APP/Contents/Resources/app.icns"
-          mkdir -p dist
-          (cd stage && zip -r -y -X "../dist/QuanLySpa-macOS-Intel.zip" "Quan Ly Spa.app")
-      - uses: actions/upload-artifact@v4
-        with:
-          name: mac-intel
+          name: mac-${{ matrix.label }}
           path: dist/*.zip
 
   release:
-    needs: [windows, mac, mac-intel]
+    needs: [windows, mac]
     # Vẫn phát hành bản Windows khi máy Mac của GitHub đang bận (bản macOS có thể chạy lại sau)
     if: ${{ always() && needs.windows.result == 'success' }}
     runs-on: ubuntu-latest
@@ -172,6 +127,6 @@ jobs:
           body: |
             Bản cài Quản lý Spa ${{ inputs.version }}.
             - Windows: QuanLySpa-Setup-Windows.exe
-            - macOS chip Apple (M1, M2, M3, M4…): QuanLySpa-macOS-AppleSilicon.dmg
+            - macOS chip Apple (M1, M2, M3, M4…): QuanLySpa-macOS-AppleSilicon.zip (mở file zip, kéo Quan Ly Spa vào Applications)
             - macOS chip Intel: QuanLySpa-macOS-Intel.zip (mở file zip, kéo Quan Ly Spa vào Applications)
             Dữ liệu cũ được giữ nguyên khi cài bản mới.

@@ -55,6 +55,7 @@ const staffDetail = (req, _u, p) => Q.staffDetail(p.id, req.query);
 const getRules = () => Q.getRules();
 const analytics = (req) => Q.analytics(req.query);
 const exportRows = (req) => Q.exportRows(req.query);
+const exportKiotviet = (req) => Q.kiotvietRows(req.query);
 const listAppointments = (req) => Q.listAppointments(req.query);
 const getAppointment = (_r, _u, p) => Q.getAppointment(p.id);
 
@@ -120,6 +121,7 @@ const routes = [
   ['GET', '/api/report', report, 'chu'],
   ['GET', '/api/analytics', analytics, 'chu'],
   ['GET', '/api/export', exportRows, 'chu'],
+  ['GET', '/api/export-kiotviet', exportKiotviet, 'chu'],
   ['POST', '/api/staff', saveStaff, 'chu'],
   ['GET', '/api/staff-report', staffReport, 'chu'],
   ['GET', '/api/staff/:id/detail', staffDetail, 'chu'],

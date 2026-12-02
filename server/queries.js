@@ -268,5 +268,75 @@
     return apptRow(r);
   }
 
-  return { bootstrap, listItems, listCustomers, getCustomer, getInvoice, listInvoices, cashbook, report, staffReport, staffDetail, getRules, analytics, exportRows, listAppointments, getAppointment };
+
+  // ---------- Xuất theo đúng mẫu cột của KiotViet (để nhập ngược sang KiotViet) ----------
+  const KV_LOAI = { dich_vu: 'Dịch vụ', hang_hoa: 'Hàng hóa', goi: 'Gói dịch vụ, liệu trình', the_tk: 'Thẻ tài khoản' };
+  const kvDate = (s, time = true) => {
+    if (!s) return '';
+    const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+    if (!m) return String(s);
+    return `${m[3]}/${m[2]}/${m[1]}` + (time && m[4] ? ` ${m[4]}:${m[5]}:${m[6] || '00'}` : '');
+  };
+  const KV = {
+    'kv-khach': (f, t, all) => {
+      const cols = ['Loại khách', 'Chi nhánh', 'Mã khách hàng', 'Tên khách hàng', 'Điện thoại', 'Tỉnh/Thành phố', 'Xã/Phường', 'Địa chỉ', 'Địa chỉ cũ', 'Khu vực cũ', 'Phường/Xã cũ', 'Công ty', 'Mã số thuế', 'Ngày sinh', 'Giới tính', 'Email', 'Nguồn khách', 'Facebook', 'Nhóm khách hàng', 'Ghi chú', 'Tài khoản tạo', 'Ngày tạo', 'Ngày giao dịch cuối', 'Ngày giao dịch đầu', 'Ghé thăm', 'Nợ cần thu hiện tại', 'Tổng bán', 'Số dư thẻ TK', 'Số buổi còn lại gói DV, liệu trình', 'Tổng bán trừ trả hàng', 'Trạng thái'];
+      const rows = q(`SELECT k.*, (SELECT MAX(thoi_gian) FROM hoa_don h WHERE h.khach_id=k.id AND h.trang_thai='hoan_thanh') cuoi,
+          (SELECT MIN(thoi_gian) FROM hoa_don h WHERE h.khach_id=k.id AND h.trang_thai='hoan_thanh') dau,
+          (SELECT COUNT(*) FROM hoa_don h WHERE h.khach_id=k.id AND h.trang_thai='hoan_thanh') n,
+          (SELECT COALESCE(SUM(khach_can_tra),0) FROM hoa_don h WHERE h.khach_id=k.id AND h.trang_thai='hoan_thanh') tong,
+          (SELECT COALESCE(SUM(tong_buoi-da_dung-da_hoan),0) FROM the_lieu_trinh x WHERE x.khach_id=k.id AND x.trang_thai='dang_dung') buoi
+        FROM khach_hang k ${all ? '' : 'WHERE substr(COALESCE(k.ngay_tao, \'\'),1,10) BETWEEN ? AND ?'} ORDER BY k.ma`, ...(all ? [] : [f, t]));
+      return { file: 'DanhSachKhachHang', cols, rows: rows.map((k) => ['Cá nhân', BRANCH(), k.ma, k.ten, k.sdt || '', '', '', k.dia_chi || '', '', '', '', '', '', kvDate(k.ngay_sinh, false), k.gioi_tinh || '', '', k.nguon || '', '', '', k.ghi_chu || '', SHOP(), kvDate(k.ngay_tao), kvDate(k.cuoi), kvDate(k.dau), k.n, k.cong_no, k.tong, 0, k.buoi, k.tong, 1]) };
+    },
+    'kv-hang': () => {
+      const cols = ['Loại hàng', 'Nhóm hàng(3 Cấp)', 'Thương hiệu', 'Mã hàng', 'Mã vạch', 'Giá vốn', 'Mệnh giá', 'Tên hàng hóa', 'Thời lượng', 'Giá bán', 'Hoa hồng nhân viên', 'Mã ĐVT Cơ bản', 'Thuộc tính', 'Mã HH Liên quan', 'Quy đổi', 'Tồn kho', 'Tồn nhỏ nhất', 'Tồn lớn nhất', 'ĐVT', 'Hình ảnh (url1,url2...)', 'Trọng lượng', 'Đang kinh doanh', 'Được bán trực tiếp', 'Mô tả', 'Mẫu ghi chú', 'Vị trí', 'Dịch vụ/Thành phần', 'Giá vốn/Thành tiền dịch vụ thành phần', 'Loại HSD', 'Chi tiết HSD', 'Áp dụng trừ thẻ cho loại hàng (Tên loại hàng)', 'Áp dụng trừ thẻ cho nhóm hàng (Tên nhóm hàng)', 'Áp dụng trừ thẻ cho hàng hóa (Mã hàng)'];
+      const rows = q(`SELECT h.*, n.ten AS nhom, (SELECT GROUP_CONCAT(d.ma || ':' || g.so_buoi, ',') FROM goi_thanh_phan g JOIN hang_hoa d ON d.id=g.dich_vu_id WHERE g.goi_id=h.id) tp
+        FROM hang_hoa h LEFT JOIN nhom_hang n ON n.id=h.nhom_id ORDER BY h.ma`);
+      return { file: 'DanhSachSanPham', cols, rows: rows.map((h) => [KV_LOAI[h.loai] || 'Dịch vụ', h.nhom || '', '', h.ma, '', h.gia_von, h.loai === 'the_tk' ? h.menh_gia || '' : '', h.ten, h.thoi_luong || 0, h.gia_ban, '', '', '', '', 1, h.loai === 'hang_hoa' ? h.ton : 0, 0, 999999999, '', '', '', h.dang_kd ? 1 : 0, 1, '', '', '', h.tp || '', '', '', '', '', '', '']) };
+    },
+    'kv-hoadon': (f, t) => {
+      const cols = ['Chi nhánh', 'Mã hóa đơn', 'Thời gian', 'Mã khách hàng', 'Tên khách hàng', 'Email', 'Số điện thoại', 'Địa chỉ', 'Tỉnh/Thành phố', 'Xã/Phường', 'Địa chỉ cũ (Khách hàng)', 'Khu vực cũ (Khách hàng)', 'Phường/Xã cũ (Khách hàng)', 'Ngày sinh', 'Thu ngân', 'Kênh bán', 'Tài khoản tạo', 'Ghi chú', 'Tổng tiền hàng', 'Giảm giá hóa đơn', 'Giảm thuế', 'Tiền thuế', 'Thu khác', 'Khách cần trả', 'Khách đã trả', 'Còn nợ', 'Tiền mặt', 'Thẻ', 'Số tài khoản Thẻ', 'Chuyển khoản', ' Số tài khoản Chuyển khoản', 'Ví điện tử', ' Số tài khoản Ví', 'Điểm', 'Voucher', 'Mã voucher', 'Trạng thái', 'Trạng thái HĐĐT', 'Số hóa đơn', 'Mã hàng', 'Mã gói', 'Tên hàng', 'ĐVT', 'Ghi chú hàng hóa', 'Số lượng', 'Đơn giá', 'Giảm giá %', 'Giảm giá', 'Giá bán', 'Thành tiền', 'Giờ làm dịch vụ', 'Nhân viên làm dịch vụ', 'Nhân viên tư vấn bán'];
+      const rows = q(`SELECT d.*, k.ma AS kh_ma, k.ten AS kh_ten, k.sdt AS kh_sdt, k.dia_chi AS kh_dc, k.ngay_sinh AS kh_ns, tn.ten AS thu_ngan,
+          c.id AS ct_id, c.ten AS hang_ten, c.so_luong, c.don_gia, c.giam_gia AS ct_giam, c.thanh_tien, hh.ma AS hang_ma, tl.ma AS the_ma
+        FROM hoa_don d JOIN chi_tiet_hoa_don c ON c.hoa_don_id=d.id LEFT JOIN khach_hang k ON k.id=d.khach_id LEFT JOIN nhan_vien tn ON tn.id=d.thu_ngan_id
+        LEFT JOIN hang_hoa hh ON hh.id=c.hang_hoa_id LEFT JOIN the_lieu_trinh tl ON tl.id=c.the_id
+        WHERE substr(d.thoi_gian,1,10) BETWEEN ? AND ? ORDER BY d.thoi_gian, d.id, c.id`, f, t);
+      const staff = (id, vt) => q(`SELECT n.ten FROM hoa_hong x JOIN nhan_vien n ON n.id=x.nhan_vien_id WHERE x.chi_tiet_id=? AND x.vai_tro=?`, id, vt).map((r) => r.ten).join(', ');
+      return { file: 'DanhSachChiTietHoaDon', cols, rows: rows.map((r) => {
+        const gia = r.so_luong ? Math.round(r.thanh_tien / r.so_luong) : r.thanh_tien;
+        return [BRANCH(), r.ma, kvDate(r.thoi_gian), r.kh_ma || '', r.kh_ten || 'Khách lẻ', '', r.kh_sdt || '', r.kh_dc || '', '', '', '', '', '', kvDate(r.kh_ns, false), r.thu_ngan || SHOP(), 'Bán trực tiếp', SHOP(), r.ghi_chu || '',
+          r.tong_tien_hang, r.giam_gia, 0, 0, 0, r.khach_can_tra, r.khach_da_tra, r.con_no, r.tien_mat, r.the, '', r.chuyen_khoan, '', 0, '', 0, 0, '',
+          r.trang_thai === 'da_huy' ? 'Đã hủy' : 'Hoàn thành', 'Chưa phát hành', '', r.hang_ma || '', r.the_ma || '', r.hang_ten, '', '', r.so_luong, r.don_gia,
+          r.don_gia && r.so_luong ? Math.round((r.ct_giam / (r.don_gia * r.so_luong)) * 10000) / 100 : 0, r.ct_giam, gia, r.thanh_tien, '', staff(r.ct_id, 'lam'), staff(r.ct_id, 'tu_van')];
+      }) };
+    },
+    'kv-soquy': (f, t) => {
+      const cols = ['Mã phiếu', 'Thời gian', 'Loại thu chi', 'Phương thức', 'Người nộp/nhận', 'Mã người nộp/nhận', 'SĐT người nộp/nhận', 'Số tiền'];
+      const rows = q(`SELECT p.*, k.ma AS kh_ma, k.sdt AS kh_sdt FROM phieu_thu_chi p LEFT JOIN khach_hang k ON k.id=p.khach_id
+        WHERE substr(p.thoi_gian,1,10) BETWEEN ? AND ? ORDER BY p.thoi_gian`, f, t);
+      return { file: 'SoQuy', cols, rows: rows.map((r) => [r.ma, kvDate(r.thoi_gian), `Phiếu ${r.loai === 'thu' ? 'thu' : 'chi'} ${r.danh_muc}`, r.phuong_thuc, r.doi_tuong || '', r.kh_ma || '', r.kh_sdt || '', r.loai === 'thu' ? r.so_tien : -r.so_tien]) };
+    },
+    'kv-the': (f, t, all) => {
+      const cols = ['Mã thẻ dịch vụ', 'Tên thẻ dịch vụ', 'Mã hàng', 'Khách hàng', 'Mã KH', 'Điện thoại', 'Nhóm khách hàng', 'Ngày bán', 'Hóa đơn bán', 'Giá bán', 'Giá trị còn lại', 'Trạng thái', 'Tổng', 'Đã dùng', 'Đã trả', 'Còn lại', 'HSD', 'SD gần nhất', 'Tổng dịch vụ còn lại', 'Dịch vụ trong gói', 'Tổng SL', 'SL đã dùng', 'SL đã trả', 'SL đã đặt', 'SL còn lại'];
+      const TT = { dang_dung: 'Đang hoạt động', het: 'Đã dùng hết', da_huy: 'Đã hủy', da_hoan: 'Đã trả' };
+      const rows = q(`SELECT x.*, k.ten AS kh_ten, k.ma AS kh_ma, k.sdt AS kh_sdt, g.ma AS goi_ma, d.ma AS dv_ma, d.ten AS dv_ten, h.ma AS hd_ma
+        FROM the_lieu_trinh x JOIN khach_hang k ON k.id=x.khach_id LEFT JOIN hang_hoa g ON g.id=x.goi_id LEFT JOIN hang_hoa d ON d.id=x.dich_vu_id LEFT JOIN hoa_don h ON h.id=x.hoa_don_id
+        ${all ? '' : 'WHERE substr(COALESCE(x.ngay_ban,\'\'),1,10) BETWEEN ? AND ?'} ORDER BY x.ma`, ...(all ? [] : [f, t]));
+      return { file: 'DanhSachTheDichVu', cols, rows: rows.map((r) => { const con = r.tong_buoi - r.da_dung - r.da_hoan; return [r.ma, r.ten || '', r.goi_ma || '', r.kh_ten, r.kh_ma, r.kh_sdt || '', '', kvDate(r.ngay_ban, false), r.hd_ma || '', r.gia_ban, r.gia_tri_con_lai, TT[r.trang_thai] || r.trang_thai,
+        r.tong_buoi, r.da_dung, r.da_hoan, con, 'Vô thời hạn', kvDate(r.lan_dung_cuoi, false), r.dv_ma ? `${r.dv_ma}:${con}` : '', r.dv_ten || '', r.tong_buoi, r.da_dung, r.da_hoan, 0, con]; }) };
+    },
+  };
+  const setting = (k) => (one('SELECT gia_tri FROM cai_dat WHERE khoa=?', k) || {}).gia_tri || '';
+  const SHOP = () => setting('ten_spa');
+  const BRANCH = () => 'Chi nhánh trung tâm';
+  function kiotvietRows(p) {
+    const fn = KV[p.get('kind')];
+    if (!fn) throw notFound('Không có loại dữ liệu này');
+    const all = p.get('all') === '1';
+    const r = fn(all ? '0000-00-00' : p.get('from'), all ? '9999-12-31' : p.get('to'), all);
+    r.name = r.file;
+    return r;
+  }
+
+  return { kiotvietRows, bootstrap, listItems, listCustomers, getCustomer, getInvoice, listInvoices, cashbook, report, staffReport, staffDetail, getRules, analytics, exportRows, listAppointments, getAppointment };
 });
