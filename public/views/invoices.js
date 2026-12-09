@@ -1,5 +1,6 @@
 // Danh sách hoá đơn, xem chi tiết, in bill, huỷ hoá đơn
-import { api, state, esc, money, vnd, fmtDate, icon, toast, openModal, isOwner, periodRange, periodPicker, bindPeriod, rangeLabel } from '../core.js';
+import { bankQrSvg } from '../qr.js';
+import { api, state, esc, money, vnd, fmtDate, icon, toast, openModal, isOwner, periodRange, periodPicker, bindPeriod, rangeLabel, BANKS } from '../core.js';
 
 const st = { period: 'day', custom: {}, q: '' };
 
@@ -72,15 +73,24 @@ export async function showInvoice(id, onChange) {
 }
 
 // In bill khổ 80mm (máy in nhiệt K80)
-export function printInvoice(h) {
+export function printInvoice(h, { draft = false } = {}) {
   const s = state.data.settings;
-  const qr = s.ngan_hang && s.so_tai_khoan && h.con_no > 0
-    ? `<div class="c"><img src="https://img.vietqr.io/image/${encodeURIComponent(s.ngan_hang)}-${encodeURIComponent(s.so_tai_khoan)}-compact.png?amount=${h.con_no}&addInfo=${encodeURIComponent(h.ma)}" style="width:40mm" alt=""></div>` : '';
+  // Mã QR chuyển khoản tạo ngay trong app (in được cả khi mất mạng).
+  // Còn nợ: QR đúng số còn nợ. Chưa trả (bill tạm tính): QR đúng số cần trả. Đã trả đủ: QR tài khoản, khách tự nhập số tiền.
+  let qr = '';
+  if (s.in_qr_bill !== '0') {
+    const amt = h.con_no > 0 ? h.con_no : (draft || !h.khach_da_tra) ? h.khach_can_tra : 0;
+    const svg = bankQrSvg(s, amt, h.ma || 'Thanh toan', 150);
+    const bank = (BANKS.find((b) => b[0] === s.ngan_hang) || [, s.ngan_hang])[1];
+    if (svg) qr = `<hr><div class="c" style="font-weight:bold">${h.con_no > 0 ? `QUÉT MÃ ĐỂ TRẢ ${money(h.con_no)}đ` : amt ? `QUÉT MÃ ĐỂ CHUYỂN KHOẢN ${money(amt)}đ` : 'TÀI KHOẢN NHẬN CHUYỂN KHOẢN'}</div>
+      <div class="c bill-qr">${svg}</div>
+      <div class="c">${esc(bank)} · ${esc(s.so_tai_khoan)}</div>${s.chu_tai_khoan ? `<div class="c">${esc(s.chu_tai_khoan)}</div>` : ''}`;
+  }
   document.getElementById('print-area').innerHTML = `<div class="bill">
     <h1>${esc(s.ten_spa || 'SPA')}</h1>
     ${s.dia_chi ? `<div class="c">${esc(s.dia_chi)}</div>` : ''}${s.sdt ? `<div class="c">ĐT: ${esc(s.sdt)}</div>` : ''}
-    <hr><div class="c" style="font-weight:bold;font-size:14px">HOÁ ĐƠN BÁN HÀNG</div>
-    <div>Số: ${esc(h.ma)} · ${fmtDate(h.thoi_gian, true)}</div>
+    <hr><div class="c" style="font-weight:bold;font-size:14px">${draft ? 'PHIẾU TẠM TÍNH' : 'HOÁ ĐƠN BÁN HÀNG'}</div>
+    <div>${draft ? '' : `Số: ${esc(h.ma)} · `}${fmtDate(h.thoi_gian, true)}</div>
     <div>Khách: ${esc(h.khach || 'Khách lẻ')} ${esc(h.sdt || '')}</div>
     <hr><table style="width:100%">${h.lines.map((l) => `<tr><td colspan="3">${esc(l.ten)}${l.con_lai != null ? ` (còn ${l.con_lai} buổi)` : ''}</td></tr>
       <tr><td>${l.so_luong} x ${money(l.don_gia)}</td><td></td><td style="text-align:right">${money(l.thanh_tien)}</td></tr>`).join('')}</table>
@@ -88,7 +98,7 @@ export function printInvoice(h) {
       <tr><td>Tổng tiền hàng</td><td style="text-align:right">${money(h.tong_tien_hang)}</td></tr>
       ${h.giam_gia ? `<tr><td>Giảm giá</td><td style="text-align:right">-${money(h.giam_gia)}</td></tr>` : ''}
       <tr><td><b>Khách cần trả</b></td><td style="text-align:right"><b>${money(h.khach_can_tra)}</b></td></tr>
-      <tr><td>Đã trả</td><td style="text-align:right">${money(h.khach_da_tra)}</td></tr>
+      ${draft ? '' : `<tr><td>Đã trả</td><td style="text-align:right">${money(h.khach_da_tra)}</td></tr>`}
       ${h.con_no ? `<tr><td>Còn nợ</td><td style="text-align:right">${money(h.con_no)}</td></tr>` : ''}</table>
     ${h.the_moi && h.the_moi.length ? `<hr>${h.the_moi.map((t) => `<div>Thẻ ${esc(t.ma)}: ${esc(t.ten)} – ${t.tong_buoi} buổi</div>`).join('')}` : ''}
     ${qr}<hr><div class="c">${esc(s.loi_cam_on || 'Cảm ơn quý khách, hẹn gặp lại!')}</div></div>`;

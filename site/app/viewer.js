@@ -5,7 +5,7 @@
 // 3. Máy quầy kiểm tra Drive mỗi phút, chạy phiếu bằng chính chức năng ở quầy (mã hoá đơn chính thức do máy quầy cấp),
 //    rồi đồng bộ lại. Nhờ vậy hai bên không bao giờ ghi đè dữ liệu của nhau.
 // Dữ liệu chỉ đi giữa Google Drive và trình duyệt này, không qua máy chủ nào khác.
-import { state, esc, icon, toast, money, BANKS, reloadData } from './core.js';
+import { state, esc, icon, toast, money, BANKS, reloadData, openModal } from './core.js';
 import { renderPos } from './views/pos.js';
 import { renderAppointments } from './views/appointments.js';
 import { renderCustomers, renderCustomer } from './views/customers.js';
@@ -51,12 +51,34 @@ function renderSetup() {
 }
 
 function renderLogin(msg = '') {
+  const remembered = localStorage.getItem('spa_web_email') || '';
   screen(`<div class="brand-logo" style="margin-bottom:12px">S</div><h1>Quản lý Spa từ xa</h1>
     <p class="muted" style="margin-top:0">Đăng nhập Gmail của spa để bán hàng, xem và sửa dữ liệu khi không ở quầy. Thao tác của bạn được gửi về máy quầy qua Google Drive (khoảng 1 phút).</p>
     ${msg ? `<p class="danger strong">${esc(msg)}</p>` : ''}
-    <button class="btn-primary btn-lg" id="go" style="width:100%">Đăng nhập Google</button>
-    <p class="small muted" style="margin-bottom:0">Ở màn hình Google hỏi quyền, nhớ tích ô Google Drive.</p>`);
-  app.querySelector('#go').onclick = () => signIn().then(load).catch((e) => renderLogin(e.message));
+    <button class="btn-primary btn-lg" id="go" style="width:100%">${remembered ? `Tiếp tục với ${esc(remembered)}` : 'Đăng nhập Google'}</button>
+    ${remembered ? '<button class="btn-sm" id="other" style="width:100%;margin-top:8px">Dùng tài khoản Google khác</button>' : '<p class="small muted" style="margin-bottom:0">Ở màn hình Google hỏi quyền, nhớ tích ô Google Drive.</p>'}`);
+  app.querySelector('#go').onclick = () => signIn(false).then(load).catch((e) => renderLogin(e.message));
+  const other = app.querySelector('#other');
+  if (other) other.onclick = () => { localStorage.removeItem('spa_web_email'); signIn(true).then(load).catch((e) => renderLogin(e.message)); };
+}
+
+// Google chỉ cho trang web giữ đăng nhập 1 giờ. Hết giờ thì hỏi gia hạn bằng một cú bấm, thao tác đang làm vẫn được gửi tiếp.
+let renewing = null;
+function renewSession() {
+  if (renewing) return renewing;
+  renewing = new Promise((resolve, reject) => {
+    const who = localStorage.getItem('spa_web_email') || web.email || '';
+    openModal({
+      title: 'Gia hạn đăng nhập Google',
+      body: `<p style="margin-top:0">Google chỉ cho trang web giữ đăng nhập 1 giờ. Bấm <b>Tiếp tục</b> để gia hạn${who ? ` với <b>${esc(who)}</b>` : ''}; việc bạn đang làm sẽ được gửi tiếp, không mất.</p>`,
+      foot: '<button data-no>Để sau</button><button class="btn-primary" data-yes>Tiếp tục</button>',
+      onOpen: (el, close) => {
+        el.querySelector('[data-yes]').onclick = () => signIn(false).then(() => { close(); resolve(); }).catch((e) => toast(e.message, 'error'));
+        el.querySelector('[data-no]').onclick = () => { close(); reject(new Error('Chưa gia hạn đăng nhập Google nên thao tác vừa rồi chưa được gửi.')); };
+      },
+    });
+  }).finally(() => { renewing = null; });
+  return renewing;
 }
 
 // ---------- Google ----------
@@ -66,25 +88,26 @@ function signIn(chooseAccount = false) {
     const tc = google.accounts.oauth2.initTokenClient({
       client_id: clientId(),
       scope: SCOPE,
-      ...((window.SPA_ALLOWED_EMAILS || []).length === 1 ? { hint: window.SPA_ALLOWED_EMAILS[0] } : {}),
+      hint: localStorage.getItem('spa_web_email') || ((window.SPA_ALLOWED_EMAILS || []).length === 1 ? window.SPA_ALLOWED_EMAILS[0] : undefined),
       callback: (r) => {
         if (r.error) return reject(new Error('Google báo: ' + (r.error_description || r.error)));
         if (!google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) return reject(new Error('Chưa tích ô cho phép Google Drive. Bấm đăng nhập lại và tích ô đó.'));
         web.token = r.access_token;
         web.exp = Date.now() + (Number(r.expires_in) - 60) * 1000;
-        sessionStorage.setItem('spa_web_token', JSON.stringify({ t: web.token, e: web.exp }));
+        localStorage.setItem('spa_web_token', JSON.stringify({ t: web.token, e: web.exp }));
         resolve();
       },
       error_callback: (e) => reject(new Error(e.type === 'popup_closed' ? 'Bạn đã đóng cửa sổ đăng nhập' : 'Không mở được cửa sổ đăng nhập Google: ' + (e.message || e.type))),
     });
-    tc.requestAccessToken(chooseAccount ? { prompt: 'select_account' } : {});
+    // Đã đăng nhập trước đó: prompt '' để Google không hỏi lại (cửa sổ chỉ chớp rồi đóng)
+    tc.requestAccessToken({ prompt: chooseAccount ? 'select_account' : localStorage.getItem('spa_web_email') ? '' : 'consent' });
   });
 }
 
-async function gfetch(url, opts = {}) {
-  if (!web.token || Date.now() > web.exp) throw new Error('Phiên đăng nhập Google đã hết (sau 1 giờ). Bấm "Đăng xuất" rồi đăng nhập lại; thao tác vừa rồi chưa được lưu.');
+async function gfetch(url, opts = {}, retried = false) {
+  if (!web.token || Date.now() > web.exp) await renewSession();
   const r = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: 'Bearer ' + web.token } });
-  if (r.status === 401) { sessionStorage.removeItem('spa_web_token'); web.exp = 0; throw new Error('Phiên đăng nhập Google đã hết. Bấm "Đăng xuất" rồi đăng nhập lại; thao tác vừa rồi chưa được lưu.'); }
+  if (r.status === 401 && !retried) { localStorage.removeItem('spa_web_token'); web.exp = 0; await renewSession(); return gfetch(url, opts, true); }
   if (!r.ok) {
     let m = ''; try { m = (await r.json()).error.message; } catch {}
     throw new Error(`Google Drive báo lỗi (${r.status}): ${m}`);
@@ -99,10 +122,11 @@ async function load() {
   try {
     const about = await (await gfetch(`${DRIVE}/about?fields=user(emailAddress)`)).json();
     web.email = about.user ? about.user.emailAddress : '';
+    if (web.email) localStorage.setItem('spa_web_email', web.email);
     const allowed = (window.SPA_ALLOWED_EMAILS || []).map((e) => e.toLowerCase());
     if (allowed.length && !allowed.includes(web.email.toLowerCase())) {
       const who = web.email;
-      signOut(`Tài khoản ${who || 'này'} không được phép. Hãy đăng nhập bằng ${window.SPA_ALLOWED_EMAILS.join(', ')}.`);
+      signOut(`Tài khoản ${who || 'này'} không được phép. Hãy đăng nhập bằng ${window.SPA_ALLOWED_EMAILS.join(', ')}.`, true);
       return;
     }
     const fsearch = encodeURIComponent(`name='${FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
@@ -165,6 +189,7 @@ async function openBuffer(buf, ops = []) {
   web.SQL = web.SQL || await initSqlJs({ locateFile: (f) => 'vendor/' + f });
   if (web.db) web.db.close();
   web.db = new web.SQL.Database(buf);
+  try { web.db.create_function('kd', (s) => (s == null ? null : String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase())); } catch { /* tìm có dấu như trước */ }
   web.Q = makeSpaQueries({ q, one, notFound: (m) => new Error(m) });
   // Máy quầy bản trước 0.5.0 chưa có lịch hẹn: vẫn xem được (bảng trống) nhưng chưa đặt lịch từ xa được
   web.apptSupported = !!one("SELECT 1 AS x FROM sqlite_master WHERE type='table' AND name='lich_hen'");
@@ -339,6 +364,7 @@ async function write(path, body) {
   } catch (e) {
     if (result !== undefined) {
       web.db.close(); web.db = new web.SQL.Database(backup);
+      try { web.db.create_function('kd', (s) => (s == null ? null : String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase())); } catch { /* */ }
       if (op.creates) { delete web.t2l[op.creates]; if (result && result.id) delete web.l2t[w.creates][result.id]; }
     }
     throw e;
@@ -349,9 +375,9 @@ async function write(path, body) {
   return result;
 }
 
-function signOut(msg = '') {
+function signOut(msg = '', forget = false) {
   if (web.token && window.google && google.accounts) google.accounts.oauth2.revoke(web.token, () => {});
-  web.token = ''; web.exp = 0; sessionStorage.removeItem('spa_web_token'); state.transport = null;
+  web.token = ''; web.exp = 0; localStorage.removeItem('spa_web_token'); if (forget) localStorage.removeItem('spa_web_email'); state.transport = null;
   renderLogin(msg);
 }
 
@@ -373,7 +399,8 @@ async function renderWebSettings(view) {
         ${f('ten_spa', 'Tên spa', 'Ví dụ: Kim Yeon Beauty')}${f('sdt', 'Số điện thoại')}${f('dia_chi', 'Địa chỉ')}${f('loi_cam_on', 'Lời cảm ơn cuối bill', 'Cảm ơn quý khách, hẹn gặp lại!')}</div></section>
       <section class="card"><h2>Tài khoản nhận chuyển khoản (tạo mã QR)</h2><div class="form-grid">
         <label class="field">Ngân hàng<select data-k="ngan_hang"><option value="">— Chọn —</option>${BANKS.map(([c, n]) => `<option value="${c}" ${s.ngan_hang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-        ${f('so_tai_khoan', 'Số tài khoản')}${f('chu_tai_khoan', 'Tên chủ tài khoản', 'VIẾT HOA KHÔNG DẤU')}</div></section>
+        ${f('so_tai_khoan', 'Số tài khoản')}${f('chu_tai_khoan', 'Tên chủ tài khoản', 'VIẾT HOA KHÔNG DẤU')}</div>
+        <label class="row small" style="gap:8px;margin-top:12px"><input type="checkbox" id="qrbill" ${s.in_qr_bill !== '0' ? 'checked' : ''} style="height:auto">In mã QR chuyển khoản trên bill</label></section>
       <div><button class="btn-primary btn-lg" id="w-save">Lưu thiết lập</button></div>
       <section class="card" id="export"></section>
       <section class="card" id="export-kv"></section>
@@ -398,6 +425,7 @@ async function renderWebSettings(view) {
   view.querySelector('#w-save').onclick = async () => {
     const body = {};
     view.querySelectorAll('[data-k]').forEach((el) => { body[el.dataset.k] = el.value; });
+    body.in_qr_bill = view.querySelector('#qrbill').checked ? '1' : '0';
     try {
       await router('/api/settings', body);
       await reloadData();
@@ -486,7 +514,7 @@ window.addEventListener('hashchange', route);
 (function start() {
   if (!clientId()) return renderSetup();
   try {
-    const saved = JSON.parse(sessionStorage.getItem('spa_web_token') || 'null');
+    const saved = JSON.parse(localStorage.getItem('spa_web_token') || 'null');
     if (saved && saved.e > Date.now()) { web.token = saved.t; web.exp = saved.e; return load(); }
   } catch {}
   renderLogin();

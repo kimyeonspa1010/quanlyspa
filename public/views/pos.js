@@ -1,6 +1,7 @@
 // Màn hình Bán hàng (thu ngân)
-import { api, state, esc, money, vnd, parseMoney, icon, toast, openModal, bindMoneyInputs, LOAI } from '../core.js';
+import { api, state, esc, money, vnd, parseMoney, icon, toast, openModal, bindMoneyInputs, LOAI, noDau } from '../core.js';
 import { printInvoice, showInvoice } from './invoices.js';
+import { bankQrSvg } from '../qr.js';
 import { openQuickEntry } from './quick.js';
 
 // Giữ các hoá đơn đang lập khi chuyển màn hình
@@ -26,12 +27,12 @@ export async function renderPos(view, preselectId) {
     const c = cart();
     const t = totals(c);
     const s = state.data.settings;
-    const ql = pos.q.trim().toLowerCase();
+    const ql = noDau(pos.q.trim());
     const shown = items.filter((i) => (pos.group === 'all' || (pos.group.startsWith('loai:') ? i.loai === pos.group.slice(5) : i.nhom === pos.group))
-      && (!ql || i.ten.toLowerCase().includes(ql) || i.ma.toLowerCase().includes(ql)));
+      && (!ql || noDau(i.ten).includes(ql) || noDau(i.ma).includes(ql) || noDau(i.nhom).includes(ql)));
     const staffOpts = (sel) => `<option value="">— Chọn —</option>` + ktvs.map((k) => `<option value="${k.id}" ${String(sel) === String(k.id) ? 'selected' : ''}>${esc(k.ten)}</option>`).join('');
-    const qr = s.ngan_hang && s.so_tai_khoan && c.chuyen_khoan > 0
-      ? `https://img.vietqr.io/image/${encodeURIComponent(s.ngan_hang)}-${encodeURIComponent(s.so_tai_khoan)}-compact2.png?amount=${c.chuyen_khoan}&addInfo=${encodeURIComponent('Thanh toan spa')}&accountName=${encodeURIComponent(s.chu_tai_khoan || '')}` : '';
+    // QR chuyển khoản đúng số tiền, tạo ngay trong app (không cần mạng)
+    const qr = c.chuyen_khoan > 0 ? bankQrSvg(s, c.chuyen_khoan, (c.khach ? c.khach.ten + ' ' : '') + 'thanh toan', 170) : '';
 
     view.innerHTML = `<div class="pos">
       <section class="pos-left">
@@ -87,12 +88,14 @@ export async function renderPos(view, preselectId) {
           <label class="field">Chuyển khoản<input id="ck" class="input-money" data-money value="${c.chuyen_khoan ? money(c.chuyen_khoan) : ''}" placeholder="0"></label>
           <label class="field">Thẻ / POS<input id="th" class="input-money" data-money value="${c.the_tt ? money(c.the_tt) : ''}" placeholder="0"></label>
         </div>
-        <div class="row" style="margin-top:8px;gap:6px"><button class="btn-sm" data-full="tm">Tất cả tiền mặt</button><button class="btn-sm" data-full="ck">Tất cả chuyển khoản</button></div>
+        <div class="row" style="margin-top:8px;gap:6px"><button class="btn-sm" data-full="tm">Tất cả tiền mặt</button><button class="btn-sm" data-full="ck">Tất cả chuyển khoản</button><button class="btn-sm" data-full="th">Tất cả thẻ / POS</button></div>
         ${t.thua ? `<div class="spread" style="margin-top:8px"><span>Tiền thừa trả khách</span><span class="strong num">${money(t.thua)}</span></div>` : ''}
         ${t.no ? `<div class="spread" style="margin-top:8px"><span class="danger strong">Khách còn nợ</span><span class="strong num danger">${money(t.no)}</span></div>` : ''}
-        ${qr ? `<div style="text-align:center;margin-top:10px"><img src="${qr}" alt="Mã QR chuyển khoản ${money(c.chuyen_khoan)}đ" style="width:180px;max-width:100%;border-radius:8px" onerror="this.remove()"></div>` : ''}
+        ${qr ? `<div class="pos-qr">${qr}<div class="small muted">Khách quét để chuyển ${money(c.chuyen_khoan)}đ</div></div>` : c.chuyen_khoan > 0 && !s.so_tai_khoan ? '<div class="small muted" style="margin-top:8px">Nhập tài khoản ngân hàng ở Thiết lập để hiện mã QR.</div>' : ''}
         <input id="note" placeholder="Ghi chú hoá đơn" value="${esc(c.ghi_chu)}" style="width:100%;margin-top:10px" aria-label="Ghi chú">
-        <button class="btn-primary btn-lg" id="pay" style="width:100%;margin-top:10px" ${c.lines.length ? '' : 'disabled'}>Thanh toán (F9)</button>
+        <div class="row pay-bar">
+          <button id="draft" ${c.lines.length ? '' : 'disabled'} title="In phiếu tạm tính có mã QR để khách quét trước khi thanh toán">${icon('print', 16)}In tạm tính</button>
+          <button class="btn-primary btn-lg" id="pay" ${c.lines.length ? '' : 'disabled'}>Thanh toán (F9)</button></div>
       </aside></div>`;
     bind();
   };
@@ -243,11 +246,23 @@ export async function renderPos(view, preselectId) {
     view.querySelector('#th').onchange = (e) => { c.the_tt = parseMoney(e.target.value); c.tien_mat = null; draw(); };
     view.querySelectorAll('[data-full]').forEach((b) => b.onclick = () => {
       const t = totals({ ...c, tien_mat: 0, chuyen_khoan: 0, the_tt: 0 });
-      if (b.dataset.full === 'tm') { c.tien_mat = null; c.chuyen_khoan = 0; c.the_tt = 0; } else { c.chuyen_khoan = t.canTra; c.the_tt = 0; c.tien_mat = 0; }
+      if (b.dataset.full === 'tm') { c.tien_mat = null; c.chuyen_khoan = 0; c.the_tt = 0; }
+      else if (b.dataset.full === 'th') { c.the_tt = t.canTra; c.chuyen_khoan = 0; c.tien_mat = 0; }
+      else { c.chuyen_khoan = t.canTra; c.the_tt = 0; c.tien_mat = 0; }
       draw();
     });
     view.querySelector('#note').onchange = (e) => { c.ghi_chu = e.target.value; };
     view.querySelector('#pay').onclick = pay;
+    const dr = view.querySelector('#draft');
+    if (dr) dr.onclick = () => {
+      // Phiếu tạm tính: in trước khi thu tiền, có mã QR đúng số cần trả để khách quét
+      const c = cart(), t = totals(c);
+      printInvoice({
+        ma: '', thoi_gian: (() => { const d = new Date(), z = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; })(), khach: c.khach ? c.khach.ten : 'Khách lẻ', sdt: c.khach ? c.khach.sdt : '',
+        lines: c.lines.map((l) => ({ ten: l.ten + (l.the_id ? ' (trừ thẻ)' : ''), so_luong: l.so_luong, don_gia: l.don_gia, thanh_tien: Math.max(0, l.don_gia * l.so_luong - (l.giam_gia || 0)) })),
+        tong_tien_hang: t.hang, giam_gia: t.giam, khach_can_tra: t.canTra, khach_da_tra: 0, con_no: 0,
+      }, { draft: true });
+    };
   }
 
   document.onkeydown = (e) => {

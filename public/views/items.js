@@ -1,13 +1,13 @@
 // Dịch vụ, gói liệu trình, mỹ phẩm: danh sách, sửa giá, kiểm kho
-import { api, state, esc, money, icon, toast, openModal, bindMoneyInputs, parseMoney, isOwner, reloadData, LOAI } from '../core.js';
+import { api, state, esc, money, icon, toast, openModal, bindMoneyInputs, parseMoney, isOwner, reloadData, LOAI, noDau } from '../core.js';
 
 const st = { loai: 'dich_vu', q: '', kiemKho: false, an: false };
 
 export async function renderItems(view) {
   const draw = () => {
     const all = state.data.items;
-    const ql = st.q.trim().toLowerCase();
-    const rows = all.filter((i) => i.loai === st.loai && (st.an || i.dang_kd) && (!ql || i.ten.toLowerCase().includes(ql) || i.ma.toLowerCase().includes(ql)));
+    const ql = noDau(st.q.trim());
+    const rows = all.filter((i) => i.loai === st.loai && (st.an || i.dang_kd) && (!ql || noDau(i.ten).includes(ql) || noDau(i.ma).includes(ql)));
     const hh = st.loai === 'hang_hoa';
     const missingCost = all.filter((i) => i.loai === 'hang_hoa' && i.dang_kd && !i.gia_von).length;
     view.innerHTML = `<div class="page-head"><h1>Dịch vụ & hàng hoá</h1><div class="row">

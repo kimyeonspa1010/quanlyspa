@@ -19,6 +19,8 @@ if (fs.existsSync(RESTORE_FILE)) {
 }
 
 const db = new DatabaseSync(DB_FILE);
+// Hàm kd(): bỏ dấu tiếng Việt, để tìm "cat toc" ra "Cắt tóc", "nguyen" ra "Nguyễn"
+try { db.function('kd', { deterministic: true }, (s) => (s == null ? null : String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase())); } catch { /* bản Node cũ: tìm có dấu như trước */ }
 db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
 
 db.exec(`

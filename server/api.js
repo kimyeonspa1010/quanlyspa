@@ -60,7 +60,7 @@ const listAppointments = (req) => Q.listAppointments(req.query);
 const getAppointment = (_r, _u, p) => Q.getAppointment(p.id);
 
 // ---------- Thiết lập, nhập dữ liệu, sao lưu ----------
-const SETTING_KEYS = ['ten_spa', 'dia_chi', 'sdt', 'loi_cam_on', 'ngan_hang', 'so_tai_khoan', 'chu_tai_khoan', 'thu_muc_sao_luu'];
+const SETTING_KEYS = ['ten_spa', 'dia_chi', 'sdt', 'loi_cam_on', 'ngan_hang', 'so_tai_khoan', 'chu_tai_khoan', 'in_qr_bill', 'thu_muc_sao_luu'];
 function saveSettings(_r, _u, _p, b) {
   for (const k of SETTING_KEYS) if (k in b) setSetting(k, String(b[k] ?? '').trim());
   return bootstrap().settings;

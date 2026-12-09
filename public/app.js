@@ -64,10 +64,27 @@ function shell() {
       <div class="brand"><div class="brand-logo">${esc((s.ten_spa || 'S').trim()[0].toUpperCase())}</div>
         <div><div class="brand-name">${esc(s.ten_spa || 'Spa của bạn')}</div><div class="small muted">${esc(state.user.ten)} · ${esc(VAI_TRO[state.user.vai_tro])}</div></div></div>
       <nav class="nav" aria-label="Menu chính">${MENU.filter((m) => m[3] === 'all' || isOwner()).map(([k, l, i]) => `<a href="#/${k}" data-k="${k}">${icon(i)}${l}</a>`).join('')}</nav>
-      <div class="sidebar-foot"><button class="btn-sm" id="logout" style="width:100%">${icon('logout', 16)}Đăng xuất</button></div>
+      <div class="sidebar-foot">${isOwner() ? '<a class="sync-pill" id="sync-pill" href="#/thiet-lap" title="Đồng bộ Google Drive">Đang kiểm tra đồng bộ…</a>' : ''}
+        <button class="btn-sm" id="logout" style="width:100%">${icon('logout', 16)}Đăng xuất</button></div>
     </aside>
     <main class="content" id="view"></main></div>`;
   document.getElementById('logout').onclick = logout;
+  if (isOwner()) { syncPill(); clearInterval(window.__syncTimer); window.__syncTimer = setInterval(syncPill, 60000); }
+}
+
+// Trạng thái đồng bộ Google Drive luôn hiện ở góc trái dưới
+async function syncPill() {
+  const el = document.getElementById('sync-pill');
+  if (!el) return;
+  try {
+    const g = await api('/api/google/status');
+    const t = g.last_sync ? g.last_sync.slice(11, 16) + (g.last_sync.slice(0, 10) === new Date().toLocaleDateString('sv') ? '' : ' ' + g.last_sync.slice(8, 10) + '/' + g.last_sync.slice(5, 7)) : '';
+    let cls = 'ok', text = `Đã đồng bộ ${t}`;
+    if (!g.connected) { cls = 'bad'; text = g.email ? 'Mất đăng nhập Google · bấm để đăng nhập lại' : 'Chưa đồng bộ Google Drive · bấm để đăng nhập'; }
+    else if (g.last_error) { cls = 'warn'; text = `Lỗi đồng bộ, đang thử lại${t ? ` · lần cuối ${t}` : ''}`; }
+    else if (!g.last_sync) text = 'Đã đăng nhập Google, chờ đồng bộ lần đầu';
+    el.className = 'sync-pill ' + cls; el.textContent = text; el.title = g.last_error || (g.email ? `Gmail: ${g.email}` : '');
+  } catch { /* máy chủ đang bận: thử lại lần sau */ }
 }
 
 async function route() {

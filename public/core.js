@@ -37,7 +37,12 @@ export const today = () => isoDate(new Date());
 export const rangeLabel = (r) => (r.all ? 'Tất cả thời gian' : `${fmtDate(r.from)} – ${fmtDate(r.to)}`);
 export function isoDate(d) { const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }
 export const LOAI = { dich_vu: 'Dịch vụ', hang_hoa: 'Mỹ phẩm / hàng hoá', goi: 'Gói liệu trình', the_tk: 'Thẻ tài khoản' };
-export const BANKS = [['TCB', 'Techcombank'], ['VCB', 'Vietcombank'], ['ICB', 'VietinBank'], ['BIDV', 'BIDV'], ['VBA', 'Agribank'], ['MB', 'MB Bank'], ['ACB', 'ACB'], ['VPB', 'VPBank'], ['TPB', 'TPBank'], ['STB', 'Sacombank'], ['VIB', 'VIB'], ['SHB', 'SHB'], ['MSB', 'MSB'], ['OCB', 'OCB'], ['HDB', 'HDBank']];
+// Bỏ dấu tiếng Việt để tìm kiếm không cần gõ dấu
+export const noDau = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+export const BANKS = [['VCB', 'Vietcombank'], ['TCB', 'Techcombank'], ['ICB', 'VietinBank'], ['BIDV', 'BIDV'], ['VBA', 'Agribank'], ['MB', 'MB Bank'], ['ACB', 'ACB'], ['VPB', 'VPBank'], ['TPB', 'TPBank'],
+  ['STB', 'Sacombank'], ['VIB', 'VIB'], ['SHB', 'SHB'], ['MSB', 'MSB'], ['OCB', 'OCB'], ['HDB', 'HDBank'], ['EIB', 'Eximbank'], ['SCB', 'SCB'], ['SEAB', 'SeABank'], ['LPB', 'LPBank (LienVietPostBank)'],
+  ['NAB', 'Nam A Bank'], ['BAB', 'Bac A Bank'], ['ABB', 'ABBANK'], ['VCCB', 'Bản Việt (BVBank cũ: Viet Capital)'], ['BVB', 'BaoViet Bank'], ['KLB', 'KienlongBank'], ['PGB', 'PGBank'], ['NCB', 'NCB'],
+  ['VAB', 'VietABank'], ['VIETBANK', 'Vietbank'], ['SGICB', 'Saigonbank'], ['PVCB', 'PVcomBank'], ['CAKE', 'CAKE by VPBank'], ['UBANK', 'Ubank by VPBank'], ['TIMO', 'Timo']];
 export const VAI_TRO = { chu: 'Chủ spa', thu_ngan: 'Thu ngân / lễ tân', ktv: 'Kỹ thuật viên' };
 
 // Chọn kỳ báo cáo: ngày / tuần / tháng / quý / năm (kỳ này và kỳ trước), tất cả thời gian, tuỳ chọn

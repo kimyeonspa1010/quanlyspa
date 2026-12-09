@@ -217,13 +217,18 @@ async function disconnect() {
 }
 
 // Tự đồng bộ 15 phút một lần khi dữ liệu có thay đổi
+// Luôn đồng bộ: 30 giây sau khi mở app, rồi cứ 5 phút kiểm tra; có thay đổi (hoặc chưa có bản theo ngày) thì đẩy lên Drive.
+// Lỗi mạng thì lần kiểm tra sau tự thử lại. Đăng nhập Google được nhớ (refresh token) nên tắt máy mở lại vẫn chạy.
 function startAutoSync() {
-  setInterval(() => {
+  const tick = () => {
     if (!getSetting('gd_refresh_token') || getSetting('gd_auto', '1') !== '1') return;
     const changes = db.prepare('SELECT total_changes() n').get().n;
-    if (changes === lastSyncedChanges && getSetting('gd_daily_date') === now().slice(0, 10)) return;
+    const failed = !!getSetting('gd_last_error');
+    if (!failed && changes === lastSyncedChanges && getSetting('gd_daily_date') === now().slice(0, 10)) return;
     syncNow().then(() => console.log('Đã đồng bộ Google Drive lúc', now())).catch((e) => console.log('Lỗi đồng bộ Google Drive:', e.message));
-  }, 15 * 60 * 1000);
+  };
+  setTimeout(tick, 30 * 1000);
+  setInterval(tick, 5 * 60 * 1000);
 }
 
 // ---------- Phiếu chờ từ bản web ----------

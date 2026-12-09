@@ -23,14 +23,20 @@
   }
 
 
+  // Tìm không cần gõ dấu (nếu máy có hàm kd), số điện thoại gõ có dấu cách vẫn tìm được
+  let hasKd = null;
+  const kdOk = () => { if (hasKd === null) { try { one("SELECT kd('Ắ') AS x"); hasKd = true; } catch { hasKd = false; } } return hasKd; };
   function listCustomers(p) {
     const s = (p.get('q') || '').trim();
     const lim = Math.min(int(p.get('limit')) || 50, 500);
     const like = `%${s}%`;
+    const digits = s.replace(/[\s.\-]/g, '');
+    const likeSdt = /^\+?\d+$/.test(digits) ? `%${digits.length >= 10 ? digits.replace(/^\+?84/, '0') : digits}%` : like;
+    const nameCond = kdOk() ? 'kd(k.ten) LIKE kd(?)' : 'k.ten LIKE ?';
     return q(`SELECT k.*, (SELECT COALESCE(SUM(tong_buoi-da_dung-da_hoan),0) FROM the_lieu_trinh t WHERE t.khach_id=k.id AND t.trang_thai='dang_dung') AS buoi_con,
         (SELECT MAX(thoi_gian) FROM hoa_don h WHERE h.khach_id=k.id AND h.trang_thai='hoan_thanh') AS lan_cuoi
-      FROM khach_hang k WHERE (?='' OR k.ten LIKE ? OR k.sdt LIKE ? OR k.ma LIKE ?)
-      ORDER BY lan_cuoi IS NULL, lan_cuoi DESC LIMIT ?`, s, like, like, like, lim);
+      FROM khach_hang k WHERE (?='' OR ${nameCond} OR k.sdt LIKE ? OR k.ma LIKE ?)
+      ORDER BY lan_cuoi IS NULL, lan_cuoi DESC LIMIT ?`, s, like, likeSdt, like, lim);
   }
   function getCustomer(id) {
     const k = one('SELECT * FROM khach_hang WHERE id=?', int(id));
@@ -69,7 +75,7 @@
     return q(`SELECT h.id, h.ma, h.thoi_gian, h.khach_can_tra, h.khach_da_tra, h.con_no, h.trang_thai, h.tien_mat, h.chuyen_khoan, h.the,
         COALESCE(k.ten,'Khách lẻ') AS khach, k.sdt
       FROM hoa_don h LEFT JOIN khach_hang k ON k.id=h.khach_id
-      WHERE substr(h.thoi_gian,1,10) BETWEEN ? AND ? AND (?='' OR h.ma LIKE ? OR k.ten LIKE ? OR k.sdt LIKE ?)
+      WHERE substr(h.thoi_gian,1,10) BETWEEN ? AND ? AND (?='' OR h.ma LIKE ? OR ${kdOk() ? 'kd(k.ten) LIKE kd(?)' : 'k.ten LIKE ?'} OR k.sdt LIKE ?)
       ORDER BY h.thoi_gian DESC LIMIT 5000`, from, to, s, like, like, like);
   }
 

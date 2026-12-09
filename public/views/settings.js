@@ -13,7 +13,8 @@ export async function renderSettings(view) {
       <section class="card"><h2>Tài khoản nhận chuyển khoản (tạo mã QR)</h2><div class="form-grid">
         <label class="field">Ngân hàng<select data-k="ngan_hang"><option value="">— Chọn —</option>${BANKS.map(([c, n]) => `<option value="${c}" ${s.ngan_hang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         ${f('so_tai_khoan', 'Số tài khoản')}${f('chu_tai_khoan', 'Tên chủ tài khoản', 'VIẾT HOA KHÔNG DẤU')}</div>
-        <p class="small muted" style="margin-bottom:0">Mã QR có sẵn số tiền, hiện ở màn Bán hàng khi chọn chuyển khoản (cần có Internet).</p></section>
+        <label class="row small" style="gap:8px;margin-top:12px"><input type="checkbox" id="qrbill" ${s.in_qr_bill !== '0' ? 'checked' : ''} style="height:auto">In mã QR chuyển khoản trên bill</label>
+        <p class="small muted" style="margin-bottom:0">Mã QR có sẵn số tiền, hiện ở màn Bán hàng khi chọn chuyển khoản và in trên bill. App tự tạo mã, không cần Internet.</p></section>
       <section class="card" id="gdrive"><h2>Đồng bộ Google Drive (đăng nhập Gmail)</h2><div class="muted">Đang kiểm tra…</div></section>
       <section class="card"><h2>Sao lưu trên máy</h2>
         <p style="margin-top:0">App tự sao lưu mỗi ngày vào thư mục <code>data/sao-luu</code> và giữ 30 bản gần nhất. Có thể chép thêm vào một thư mục khác (ổ USB, ổ mạng).</p>
@@ -45,6 +46,7 @@ export async function renderSettings(view) {
   view.querySelector('#save').onclick = async () => {
     const body = {};
     view.querySelectorAll('[data-k]').forEach((el) => { body[el.dataset.k] = el.value; });
+    body.in_qr_bill = view.querySelector('#qrbill').checked ? '1' : '0';
     try {
       await api('/api/settings', body); await reloadData(); toast('Đã lưu thiết lập');
       const name = state.data.settings.ten_spa || 'Spa của bạn';
